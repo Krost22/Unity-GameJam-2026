@@ -342,7 +342,9 @@ secreto usa una letra sin pista o si usa una letra que la fuente pixel no tiene 
 entrada en `LANGS` de `js/core/i18n.js` (con su bandera), su diccionario en `js/i18n/`, su `<script>` en `index.html`, sus
 palabras de color en `js/ui/keywords.js`, su bandera (17x11, en `FLAG_INNER` de `js/render/sprites.js`) y, si tiene letras
 nuevas, sus glifos en `tools/build-font.js` (`node -e "require('./tools/build-font').show('ăș')"` las dibuja en la
-consola). Los idiomas con alfabeto cirílico chocan con el idioma secreto (sus símbolos son letras cirílicas), y los de
+consola). Los demás idiomas suelen ser más largos que el español: `U.fit` (`js/core/sn.js`) encaja un texto en su caja, un
+guion blando (U+00AD) dice por dónde partir una palabra larga y `e2e-i18n` avisa de los textos cortados o tapados. Los
+idiomas con alfabeto cirílico chocan con el idioma secreto (sus símbolos son letras cirílicas), y los de
 China, Japón o Corea necesitarían otra fuente.
 
 **Añadir una conversación de Mensajín:** una entrada en `js/data/chat.js` con el día y turno en que llega, lo que escribe
@@ -357,7 +359,7 @@ node tools/test/e2e-paths.test.js   # continuar (también tras cobrar), repetir 
 node tools/test/e2e-desktop.test.js # minimizar, Mensajín, la historia de Kevo, LOS DESFASADOS, una pista que traduce sus mensajes, Símbolos
 node tools/test/e2e-music.test.js   # la pista de cada momento, cambios a compás, bucle sin cortes, la cinta (perdiendo, sin dinero, el final) y todos los efectos
 node tools/test/e2e-finales.test.js # la elección, 3 turnos sin elegir, retomar la partida, el final A y el final B enteros, y la pala
-node tools/test/e2e-i18n.test.js    # el juego en cada idioma sin textos en español, el selector de idioma con sus banderas (la partida guardada se traduce) y el volumen
+node tools/test/e2e-i18n.test.js    # el juego en cada idioma sin textos en español, textos que no caben, el selector de idioma con sus banderas (la partida guardada se traduce) y el volumen
 ```
 
 Abre `index.html?debug` para atajos de prueba: `F6` descubre un símbolo, `F7` salta al siguiente día de la suerte,

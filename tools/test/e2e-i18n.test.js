@@ -1,5 +1,5 @@
 // Idiomas y volumen en Chrome sin ventana: el juego en cada idioma (menú, ajustes, partida, tienda,
-// periódico, escritorio), sin textos en español a la vista; el selector de idioma de Ajustes con sus banderas (recarga en el
+// periódico, escritorio), sin textos en español a la vista ni textos cortados o tapados (los otros idiomas son más largos); el selector de idioma de Ajustes con sus banderas (recarga en el
 // idioma nuevo y la partida guardada se pasa al idioma), y el control de volumen (barra, - y +, se guarda).
 // Uso: node tools/test/e2e-i18n.test.js [carpeta de capturas]
 'use strict';
@@ -23,6 +23,46 @@ const SPANISH = {
   ca: /\b(hoy|días|deuda|dinero|apuesta|tienda|noticias|ajustes|pulsa|mejoras|ganancias?|desconocido|también|todavía)\b|[ñ¿¡]/i,
 };
 let LANG = 'en';
+
+// En la página: textos de `sel` cortados por su caja o tapados por otro elemento de la misma ventana (más de 4 px)
+const BADTEXT = (sel) => {
+  const z = document.getElementById('desk').getBoundingClientRect().width / 640; // px de pantalla por px del juego
+  const ctx = document.createElement('canvas').getContext('2d');
+  const top = (e) => e.closest('.win, .dlg, #app, #os');
+  const scrolls = (e, c) => /auto|scroll/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 1;
+  const root = document.querySelector(sel), out = [];
+  // Los elementos que no reciben el ratón también tapan
+  const st = document.head.appendChild(document.createElement('style'));
+  st.textContent = '#app *, .win * { pointer-events: auto !important; } #fx, #crt, #fake-cursor, #layer-float { pointer-events: none !important; }';
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const e = n.parentElement, cs = getComputedStyle(e), r = document.createRange();
+    if (!n.nodeValue.trim() || !e.offsetParent || cs.visibility === 'hidden') continue;
+    r.selectNodeContents(n);
+    ctx.font = cs.fontSize + ' ' + cs.fontFamily;
+    const m = ctx.measureText('Hg'), k = m.fontBoundingBoxAscent / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
+    let bad = 0;
+    for (const q of r.getClientRects()) {
+      const y = q.top + q.height * k - parseFloat(cs.fontSize) * 0.33 * z; // a media altura de las letras
+      let cut = 0, off = false;
+      for (let x = e; x && x !== root; x = x.parentElement) {
+        const c = getComputedStyle(x), b = x.getBoundingClientRect();
+        if (c.overflowY !== 'visible' && (y < b.top || y > b.bottom)) off = scrolls(x, c) || off;
+        if (c.overflowX !== 'visible' && !scrolls(x, c)) cut = Math.max(cut, q.right - b.right, b.left - q.left);
+      }
+      if (off) continue; // está más abajo: se llega desplazando
+      let hid = 0;
+      for (let x = q.left + z; x < q.right - 2 * z; x += 2 * z) {
+        const h = document.elementFromPoint(x, y);
+        if (h && h !== e && !h.contains(e) && top(h) === top(e) && (!e.contains(h) || h.matches('.badge, kbd'))) hid += 2 * z;
+      }
+      bad = Math.max(bad, cut / z, hid / z);
+    }
+    if (bad > 4) out.push(`"${n.nodeValue.trim().slice(0, 40)}" (${Math.round(bad)} px)`);
+  }
+  st.remove();
+  return out;
+};
 // Lo que puede quedarse igual en cualquier idioma (nombres propios, marcas, el título)
 const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|RÓLEZ|YAMAJA|SAMSONG|iFON|Doña Rosa|déjà vu|Mercado negro|mercado negro|MERCADO NEGRO|Academia|Mineração|Música|Tela cheia|Notícias|Dívida|dívida|Você|você|Lixeira|Símbolos|Saúde|Sorte|Melhorias|Análise|Resistência|Negócios/g;
 
@@ -36,6 +76,10 @@ const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|R�
   const leftovers = async () => {
     const txt = await ev('document.getElementById("screen").innerText + "\\n" + [...document.querySelectorAll("#screen [title]")].map((e) => e.title).join("\\n")');
     return txt.split('\n').map((l) => l.trim()).filter((l) => l && SPANISH[LANG].test(l.replace(ALLOW, '')));
+  };
+  const fits = async (what, sel) => {
+    const l = await ev(`(${BADTEXT})(${JSON.stringify(sel)})`);
+    ok(!l.length, `${what}: los textos caben` + (l.length ? ': ' + l.join(' | ') : ''));
   };
   const boot = async (lang) => {
     LANG = SPANISH[lang] ? lang : 'other';
@@ -84,12 +128,14 @@ const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|R�
       ok(await ev('document.querySelector(".set-langs").classList.contains("hidden")'), 'un clic fuera cierra la lista');
       const sl = await leftovers();
       ok(!sl.length, 'Ajustes sin español' + (sl.length ? ': ' + sl.join(' | ') : ''));
+      await fits('Ajustes', '#layer-windows');
       await ev('SN.Windows.close(); true');
       // La partida
       await play();
       await shot(`${lang}-3-partida`);
       let lo = await leftovers();
       ok(!lo.length, 'la partida sin español' + (lo.length ? ': ' + lo.join(' | ') : ''));
+      await fits('la partida', '#app');
       await ev('document.getElementById("nav-shop").click(); true');
       await wait('SN.Windows.current === "shop"', 3000);
       for (const cat of ['destacados', 'clave', 'mejoras', 'estilo', 'mercados']) {
@@ -97,6 +143,7 @@ const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|R�
         await b.sleep(150);
         lo = await leftovers();
         ok(!lo.length, `tienda (${cat}) sin español` + (lo.length ? ': ' + lo.join(' | ') : ''));
+        await fits(`tienda (${cat})`, '#layer-windows');
       }
       await shot(`${lang}-4-tienda`);
       await ev('SN.Windows.close(); document.getElementById("nav-news").click(); true');
@@ -109,6 +156,7 @@ const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|R�
       await b.sleep(200);
       lo = await leftovers();
       ok(!lo.length, 'primera plana sin español' + (lo.length ? ': ' + lo.join(' | ') : ''));
+      await fits('primera plana', '#layer-windows');
       await ev('SN.Windows.close(); true');
       await b.sleep(300);
       // El escritorio

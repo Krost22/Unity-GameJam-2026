@@ -629,7 +629,7 @@
         if (c.fx === 'heart') {
           for (let i = 0; i < 2; i++) { const hy = y + 8 - Math.round(((k + i * 0.5) % 1) * 14); heart(g, x + 30 + i * 7, hy, P.coralL); }
         } else if (c.fx === 'prr') Px.text(g, 'prr', x + 26, y + 10 - Math.round(k * 6), P.creamL);
-        else if (c.fx === 'hiss') Px.text(g, '¡fff!', x + 22 + (Math.sin(c.t * 40) > 0 ? 1 : 0), y + 4, P.coralL);
+        else if (c.fx === 'hiss') Px.text(g, SN.T('¡fff!'), x + 22 + (Math.sin(c.t * 40) > 0 ? 1 : 0), y + 4, P.coralL);
         else if (c.fx === 'gold') for (let i = 0; i < 4; i++) { const sx = x + 14 + ((i * 13 + Math.floor(c.t * 6)) % 40), sy = y + 4 + ((i * 7) % 18); Px.rect(g, sx, sy, 1, 3, P.yellowL); Px.rect(g, sx - 1, sy + 1, 3, 1, P.yellowL); }
         g.globalAlpha = 1;
       }

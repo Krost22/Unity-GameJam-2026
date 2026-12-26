@@ -547,6 +547,10 @@
     }
     box.appendChild(det);
     body.appendChild(box);
+    // El nombre del producto en Destacados y el panel de detalle, enteros: si no caben, más pequeño y sin el dibujo
+    const nm = box.querySelector('.sh-ban .sh-btxt > b');
+    if (nm) U.fit(nm, nm.clientWidth, ['small']);
+    if (det.scrollHeight > det.clientHeight) det.classList.add('dense');
   }
 
   // Comprar (o abrir la oferta) con la misma lógica de siempre
@@ -735,9 +739,10 @@
       row(T('Repetir tutorial'), T('Repasar'), 'btn-yellow', () => { W.close(true); SN.Tutorial.replay(); });
       row(T('Guardar y salir al menú'), T('Salir'), 'btn-coral', () => { W.close(true); SN.Game.toMenu(); });
     }
+    // Cada tecla con su palabra, seguidas: pasan de línea de dos en dos y no se quedan sueltas
+    const keys = [['↑', 'B', T('sube')], ['↓', 'V', T('baja')], [T('ESPACIO'), T('cobrar')], ['F', T('acelerar')], ['← →', T('apuesta')], ['1-4', T('multiplicador')],
+      ['P', T('esperar')], ['TAB', T('mercado')], ['M', T('mejoras')], ['N', T('noticias')], ['T', T('tienda')], ['ESC', T('menú / cerrar')]];
     body.appendChild(U.el('div', 'set-keys', T('Todo se puede hacer con el ratón. Atajos de teclado:') + '<br>' +
-      `<kbd>↑</kbd><kbd>B</kbd> ${T('sube')} · <kbd>↓</kbd><kbd>V</kbd> ${T('baja')} · <kbd>${T('ESPACIO')}</kbd> ${T('cobrar')} · <kbd>F</kbd> ${T('acelerar')}<br>` +
-      `<kbd>← →</kbd> ${T('apuesta')} · <kbd>1-4</kbd> ${T('multiplicador')} · <kbd>P</kbd> ${T('esperar')} · <kbd>TAB</kbd> ${T('mercado')}<br>` +
-      `<kbd>M</kbd> ${T('mejoras')} · <kbd>N</kbd> ${T('noticias')} · <kbd>T</kbd> ${T('tienda')} · <kbd>ESC</kbd> ${T('menú / cerrar')}`));
+      keys.map((k) => `<span class="sk">${k.slice(0, -1).map((x) => `<kbd>${x}</kbd>`).join('')} ${k[k.length - 1]}</span>`).join(' ')));
   }
 })(window.SN);

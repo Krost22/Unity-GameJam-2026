@@ -268,6 +268,7 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .nav-btn:disabled .ico, .nav-btn:disabled kbd { opacity: .45; }
 .nav-btn.ghost { background: var(--panel2); color: var(--ink2); padding-left: 5px; }
 .nav-btn.ghost:hover:not(:disabled) { background: var(--panel3); color: var(--ink); }
+.nav-btn.tight .badge { right: auto; left: -2px; top: -2px; }
 .badge { position: absolute; right: 16px; top: 3px; min-width: 9px; height: 9px; line-height: 9px; text-align: center; background: var(--coral); color: var(--creamL); padding: 0 1px; font-weight: normal; }
 
 #center { position: absolute; left: 86px; top: 3px; width: 222px; bottom: 3px; }
@@ -343,7 +344,11 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 /* Números: fuente propia en negrita y de ancho fijo (las cifras no bailan); el resto de signos los pone SaldoPixel */
 #capital, #amount, #live-pnl, #goal-text, .px-price, .float, .num { font-family: 'SaldoNum', 'SaldoPixel', monospace; text-shadow: none; }
 .big-btn span { font-size: 16px; line-height: 16px; }
+.big-btn.tight kbd { right: 0; top: 0; }
 .big-btn kbd { position: absolute; right: 3px; top: 3px; background: rgba(7, 10, 23, .55); color: var(--creamL); box-shadow: none; }
+/* Textos más largos en otros idiomas (U.fit, js/core/sn.js): primero sin aire entre letras y luego más juntas */
+#close-lbl.fit1 { letter-spacing: 0 !important; }
+#close-lbl.fit2 { letter-spacing: -1px !important; }
 #btn-sell { --bg: #FF4F8B; --bgH: #FF8FB4; }
 #btn-skip-turn { position: absolute; left: 4px; right: 4px; bottom: 4px; }
 
@@ -512,6 +517,7 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .set-row .btn { padding: 2px 5px 1px; }
 .set-keys { color: var(--ink2); line-height: 13px; padding: 2px; }
 .set-keys kbd { margin: 0 2px 0 0; }
+.set-keys .sk { display: inline-block; white-space: nowrap; margin-right: 6px; }
 
 /* ---------- Periódico (NOTICIAS): papel de verdad ---------- */
 .paper .win-body { background: var(--creamL); color: var(--coal); padding: 4px 6px 6px; }
@@ -536,9 +542,9 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .np-hero, .np-item { cursor: pointer; }
 .np-item:hover { box-shadow: 0 0 0 1px var(--coalL); }
 .np-hero:hover .h { text-decoration: underline; }
-.np-front { display: grid; grid-template-columns: 172px 1fr; gap: 6px; align-items: start; }
+.np-front { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 6px; align-items: start; }
 .np-front canvas.photo { width: 172px; height: 108px; image-rendering: pixelated; }
-.np-front .h { font-size: 16px; line-height: 20px; color: var(--coal); margin: 3px 0 3px; text-shadow: 1px 0 0 currentColor; }
+.np-front .h { overflow-wrap: break-word; font-size: 16px; line-height: 20px; color: var(--coal); margin: 3px 0 3px; text-shadow: 1px 0 0 currentColor; }
 .np-front .t { color: var(--coalL); line-height: 10px; }
 .np-front .more { color: var(--coal); line-height: 10px; margin-top: 3px; }
 .np-front.dark { background: var(--coal); padding: 4px; }
@@ -905,9 +911,10 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .ac-ava { flex: none; width: 24px; height: 24px; box-shadow: 0 0 0 1px var(--yellow); }
 .ac-ttl { display: flex; flex-direction: column; line-height: 10px; min-width: 0; }
 .ac-ttl b { font-size: 16px; line-height: 16px; letter-spacing: -1px; color: var(--creamL); font-weight: normal; text-shadow: 1px 0 0 currentColor; white-space: nowrap; }
-.ac-ttl span { color: var(--ink2); white-space: nowrap; }
+.ac-ttl span { color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-inc { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 10px; color: var(--green); white-space: nowrap; }
 .ac-inc span { color: var(--ink2); }
+.ac-inc, .ac-cash { flex: none; }
 .ac-cash { display: flex; align-items: center; gap: 3px; padding: 2px 5px; white-space: nowrap; background: var(--navyDD); box-shadow: inset 0 0 0 1px var(--violetL); line-height: 10px; }
 .ac-cash div { display: flex; flex-direction: column; }
 .ac-cash span { color: var(--ink2); }
@@ -991,8 +998,8 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .sh-top { grid-column: 1 / 4; display: flex; align-items: center; gap: 6px; padding: 0 5px; }
 .sh-ttl { display: flex; flex-direction: column; line-height: 10px; min-width: 0; }
 .sh-ttl b { font-size: 16px; line-height: 16px; color: var(--creamL); font-weight: normal; text-shadow: 1px 0 0 currentColor; }
-.sh-ttl span { color: var(--ink2); white-space: nowrap; }
-.sh-cash { margin-left: auto; padding: 3px 7px 2px; font-family: 'SaldoNum', 'SaldoPixel', monospace; font-size: 16px; line-height: 16px; color: var(--green);
+.sh-ttl span { margin-right: -5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cash { flex: none; margin-left: auto; padding: 3px 7px 2px; font-family: 'SaldoNum', 'SaldoPixel', monospace; font-size: 16px; line-height: 16px; color: var(--green);
   background: var(--navyDD); box-shadow: inset 0 0 0 1px var(--violetL); }
 .sh-cash.flash { animation: flashy .5s steps(4); }
 .sh-nav { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 3px; padding: 3px; }
@@ -1005,12 +1012,14 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .sh-bart { flex: none; padding: 2px; background: var(--navyDD); box-shadow: inset 0 0 0 1px var(--violetL); }
 .sh-btxt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 9px; }
 .sh-btxt > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -1px; font-size: 16px; line-height: 15px; color: var(--creamL); font-weight: normal; text-shadow: 1px 0 0 currentColor; }
+/* No cabe entero en grande ("SAMSONG-Fernseher 98""): en pequeño */
+.sh-btxt > b.small { font-size: 8px; line-height: 10px; letter-spacing: 0; }
 .sh-btxt > span { color: var(--ink2); }
 .sh-btxt small { font-size: inherit; color: var(--cyanL); }
 .sh-bpr { display: flex; align-items: baseline; gap: 4px; margin: 1px 0; }
 .sh-bpr s { color: var(--ink3); }
 .sh-bpr b { font-family: 'SaldoNum', 'SaldoPixel', monospace; font-size: 16px; line-height: 16px; color: var(--yellow); font-weight: normal; }
-.sh-bpr em { position: absolute; left: 2px; top: 2px; z-index: 1; font-style: normal; padding: 1px 2px 0; color: var(--creamL); background: var(--coral); transform: rotate(-8deg); box-shadow: 0 0 0 1px var(--navyDD); }
+.sh-bpr em { position: absolute; left: 3px; top: 3px; z-index: 1; width: min-content; min-width: 30px; text-align: center; line-height: 8px; font-style: normal; padding: 1px 2px 0; color: var(--creamL); background: var(--coral); transform: rotate(-8deg); box-shadow: 0 0 0 1px var(--navyDD); }
 .sh-bbtn { position: absolute; right: 4px; bottom: 4px; padding: 2px 6px 1px; }
 .sh-sec { flex: none; color: var(--yellow); line-height: 10px; padding-left: 1px; }
 .sh-sec em { font-style: normal; color: var(--ink2); }
@@ -1018,7 +1027,7 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .sh-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 1px 2px; min-height: 62px;
   background: var(--panel2); box-shadow: inset 0 0 0 1px var(--violet), 0 2px 0 0 rgba(0, 0, 0, .4); transition: transform .06s; }
 .sh-card:hover, .sh-row:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px var(--violetL), 0 0 5px 0 rgba(168, 128, 255, .5); }
-.sh-card .nm { flex: 1; width: 100%; color: var(--ink); line-height: 9px; text-align: center; overflow: hidden; max-height: 27px; } /* hasta 3 líneas: el nombre entero */
+.sh-card .nm { flex: 1; width: 100%; color: var(--ink); line-height: 9px; text-align: center; overflow: hidden; max-height: 36px; } /* hasta 4 líneas: el nombre entero */
 .sh-card .pr, .sh-row .pr { padding: 1px 3px 0; line-height: 9px; color: var(--navyD); background: var(--yellow); font-weight: normal; white-space: nowrap; }
 .sh-card .pr { max-width: 100%; overflow: hidden; }
 .sh-card.poor .pr, .sh-row.poor .pr { background: var(--coralD); color: var(--creamL); }
@@ -1040,6 +1049,8 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 .sh-row.own .pr { background: var(--green); }
 .sh-dt { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; align-items: center; padding: 0 4px 4px; text-align: center; line-height: 9px; overflow-x: hidden; overflow-y: auto; }
 .sh-de { color: var(--green); margin-top: 1px; }
+/* Con textos largos el precio se escondía detrás del botón: el dibujo (que ya está en la tarjeta) deja su sitio */
+.sh-dt.dense .sh-dico { display: none; }
 .sh-dp { margin-top: 3px; display: flex; flex-direction: column; align-items: center; }
 .sh-dp s { color: var(--ink3); }
 .sh-dp b { font-family: 'SaldoNum', 'SaldoPixel', monospace; font-size: 16px; line-height: 16px; color: var(--yellow); font-weight: normal; }
@@ -1197,7 +1208,7 @@ kbd { display: inline-block; font: inherit; height: 9px; line-height: 9px; paddi
 /* El periódico (fuera del monitor: se han llevado el ordenador) */
 .fin-paper { position: absolute; left: 50%; top: 50%; width: 440px; transform: translate(-50%, -50%) rotate(-1deg); padding: 6px 10px 8px;
   background: var(--creamL); color: var(--coal); box-shadow: 4px 5px 0 2px rgba(7, 5, 18, .55); }
-.fin-paper .np-front { grid-template-columns: 172px 1fr; }
+.fin-paper .np-front { grid-template-columns: 172px minmax(0, 1fr); }
 .fin-paper .np-ph canvas { width: 172px; height: 108px; image-rendering: pixelated; }
 .fin-paper .t { margin-top: 2px; }
 .fin-paper .cap { margin-top: 4px; color: var(--coalL); font-style: italic; line-height: 9px; }

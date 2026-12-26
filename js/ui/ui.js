@@ -210,6 +210,7 @@
       this.renderEvents();
       this.renderForm();
       this.renderNav();
+      this.fitTrade();
     },
 
     renderClock() {
@@ -485,6 +486,31 @@
       $('btn-sell').disabled = !v.ok || this.busy || !this.allowed('sell');
     },
 
+    // El botón grande de cobrar: "COBRAR" es bastante más largo en otros idiomas ("Încasează", "Kassieren")
+    setCloseLabel(txt) {
+      const el = $('close-lbl');
+      if (el.textContent === txt && this.closeFit === txt) return;
+      el.textContent = txt;
+      this.closeFit = U.fit(el, $('btn-close').clientWidth) ? txt : null;
+    },
+
+    // SUBIRÁ / BAJARÁ: si la palabra es larga ("Wzrośnie"), la tecla se arrima a la esquina para no taparla
+    fitTrade() {
+      for (const id of ['btn-buy', 'btn-sell']) {
+        const b = $(id), kbd = b.querySelector('kbd');
+        if (kbd && kbd.offsetWidth) b.classList.toggle('tight', b.querySelector('span').offsetWidth > b.clientWidth - 2 * (kbd.offsetWidth + 4));
+      }
+    },
+
+    // El número rojo de NOTICIAS y TIENDA: si taparía el nombre, se pone en la esquina del icono
+    placeBadge(btn, badge) {
+      btn.classList.remove('tight');
+      if (badge.classList.contains('hidden') || !btn.offsetWidth) return;
+      const r = document.createRange();
+      r.selectNodeContents([...btn.childNodes].find((n) => n.nodeType === 3 && n.nodeValue.trim()) || btn);
+      btn.classList.toggle('tight', r.getBoundingClientRect().right > badge.getBoundingClientRect().left);
+    },
+
     renderNav() {
       const run = S.run;
       if (!run) return;
@@ -496,6 +522,8 @@
       const n = SN.ShopWatch.badge('shop'), sb = $('shop-badge');
       sb.textContent = n > 9 ? '9+' : n;
       sb.classList.toggle('hidden', n <= 0);
+      this.placeBadge($('nav-news'), badge);
+      this.placeBadge($('nav-shop'), sb);
       // La tienda se puede mirar siempre (los objetos clave solo se compran cuando toca)
       const shop = $('nav-shop');
       shop.disabled = false;
@@ -663,7 +691,7 @@
       close.disabled = true;
       // Medio segundo de margen: un doble clic en SUBE/BAJA no cobra sin querer al precio de entrada
       SN.after(0.5, () => { if (S.run && S.run.position === position && !position.settled) { close.disabled = false; close.classList.remove('arming'); } });
-      $('close-lbl').textContent = T('Cobrar');
+      this.setCloseLabel(T('Cobrar'));
       this.setLiveNote('');
       $('btn-fast').classList.remove('hidden');
       this.live = { shown: null, lastPnl: 0, warned: false };
@@ -695,7 +723,7 @@
       }
       const close = $('btn-close');
       if (close.classList.contains('done')) return;
-      $('close-lbl').textContent = pnl >= 0 ? T('Cobrar') : T('Salir');
+      this.setCloseLabel(pnl >= 0 ? T('Cobrar') : T('Salir'));
       close.classList.toggle('losing', pnl < 0);
       close.classList.toggle('capped', capped && pnl > 0);
     },
@@ -747,7 +775,7 @@
       close.classList.remove('hot', 'losing');
       close.classList.add('done');
       close.disabled = true;
-      $('close-lbl').textContent = r.pnl >= 0 ? T('¡Cobrado!') : T('Fuera');
+      this.setCloseLabel(r.pnl >= 0 ? T('¡Cobrado!') : T('Fuera'));
       const pe = $('live-pnl');
       pe.textContent = U.money(r.pnl, { sign: true });
       pe.className = 'pnl ' + (r.pnl >= 0 ? 'up' : 'down');
@@ -790,7 +818,7 @@
       const close = $('btn-close');
       close.className = 'btn btn-green next';
       close.disabled = false;
-      $('close-lbl').textContent = T('Seguir ▶');
+      this.setCloseLabel(T('Seguir ▶'));
       if (!r || !r.cashed) return;
       const diff = r.stayPnl - r.pnl;
       if (diff < -0.5) this.setLiveNote(T('¡Te ahorraste {v}!', { v: U.money(-diff) }), 'good');

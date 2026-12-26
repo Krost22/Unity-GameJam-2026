@@ -75,6 +75,14 @@ window.SN = window.SN || {};
     if (html != null) e.innerHTML = html;
     return e;
   };
+  // Encaja un texto en `room` px (los otros idiomas son más largos): va probando clases de css/style.css, de la más
+  // suave a la más fuerte, hasta que cabe. Devuelve false si la pantalla está oculta y no se puede medir
+  U.fit = (el, room, steps = ['fit1', 'fit2']) => {
+    el.classList.remove(...steps);
+    if (!el.offsetWidth) return false;
+    for (const c of steps) { if (el.scrollWidth <= room && el.offsetWidth <= room) break; el.classList.add(c); }
+    return true;
+  };
   U.$ = (sel, root) => (root || document).querySelector(sel);
   U.$$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
 

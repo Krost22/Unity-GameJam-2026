@@ -90,7 +90,7 @@
     { id: 'taza', name: 'Taza decente', price: 30, desc: 'Adiós al vaso de papel de hace tres días.' },
     { id: 'planta', name: 'Planta que no se muere', price: 90, desc: 'De plástico. Garantizado.' },
     { id: 'lampara', name: 'Farolillo de papel', price: 250, desc: 'Luz cálida para decisiones frías.' },
-    { id: 'poster', name: 'Póster motivacional', price: 600, desc: '"EL DINERO NO DUERME". Tú tampoco.' },
+    { id: 'poster', name: 'Póster motiva­cional', price: 600, desc: '"EL DINERO NO DUERME". Tú tampoco.' },
     { id: 'alfombrilla', name: 'Alfombrilla XXL', price: 1500, desc: 'Más superficie para hacer clic en Sube.' },
     { id: 'teclado', name: 'Teclado de colores', price: 4000, desc: 'Cada tecla, un color. Cada color, una deuda menos.' },
     { id: 'cascos', name: 'Auriculares pro', price: 9000, desc: 'Para no oír lo que pasa fuera. Te los cuelgas al cuello.' },
