@@ -78,7 +78,7 @@ El teclado es un atajo y cada botón muestra su tecla:
   | Juego | Parodia de | Se queda la casa |
   |---|---|---|
   | Ruleta del Infortunio | la ruleta (con tres ceros) | 8% |
-  | TRAGÓN 777 | las tragaperras | 12% |
+  | TRAGATODO 777 | las tragaperras | 12% |
   | Rasca y Pierde · Lotería El Flaco | los rascas y la lotería de cuatro cifras | 22% · 30% |
   | El Pollo Evasor | Chicken Road: cruza carriles y cobra antes de que te pillen | 10% |
   | El Jet de Bravo | los juegos de "crash": el multiplicador sube hasta que el jet se va | 8% |
