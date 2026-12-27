@@ -92,6 +92,8 @@
         run.flags.dirty = true;
         run.clean = Math.round(run.capital / 2);
         run.capital -= run.clean;
+        // (y la lavandería que regala el encapuchado)
+        if (!run.wash.cos.negocios) run.wash.cos.negocios = { lv: 1, paid: 0, gift: true, day: run.day };
       }
     },
 

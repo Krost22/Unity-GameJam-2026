@@ -12,7 +12,7 @@ const FILES = [
   'js/data/markets.js', 'js/data/events.js', 'js/data/simulation.js', 'js/data/progression.js', 'js/data/luck.js',
   'js/data/cipher.js', 'js/data/academy.js', 'js/data/laundry.js', 'js/data/casino.js', 'js/data/story.js', 'js/data/chat.js', 'js/data/finale.js',
   'js/core/state.js',
-  'js/systems/economy.js', 'js/systems/academy.js', 'js/systems/laundry.js', 'js/systems/casino.js', 'js/systems/life.js', 'js/systems/time.js', 'js/systems/debt.js', 'js/systems/market-sim.js',
+  'js/systems/economy.js', 'js/systems/academy.js', 'js/systems/laundry.js', 'js/systems/casino.js', 'js/systems/life.js', 'js/systems/world.js', 'js/systems/time.js', 'js/systems/debt.js', 'js/systems/market-sim.js',
   'js/systems/trading.js', 'js/systems/unlocks.js', 'js/systems/upgrades.js', 'js/systems/save.js',
   'js/systems/cipher.js', 'js/systems/luck.js', 'js/systems/shopwatch.js', 'js/ui/keywords.js',
 ];
@@ -309,8 +309,8 @@ const bestLev = (SN, want) => SN.Data.sim.leverages.map((l) => l.value).filter((
   SN.Debt.pay();
   ok(drain() === 'done,gift' && U.isUnlocked('tecno') && SN.Upgrades.isUnlocked('analisis') && SN.Debt.active(),
     'pagada la tele llega la siguiente deuda al momento: el regalo de ANÁLISIS, que abre Tecnología');
-  // El resto de la escalera con dinero de sobra: termina en la meta final con los 8 mercados abiertos
-  run.capital = 1e7;
+  // El resto de la escalera con dinero de sobra (sucio y limpio): termina en la meta final con los 8 mercados
+  run.capital = run.clean = 1e7;
   for (let i = 0; i < 80 && U.step(); i++) {
     drain();
     const st = U.step();
@@ -469,15 +469,48 @@ ok(sized > follow + 0.15, 'comprar el ×5 y ajustar la apuesta a la fuerza de la
 
 // 15) La partida entera: un bot sensato (sigue la pista, opera en el mercado abierto de mayor tope, paga en
 // cuanto puede, acepta las ofertas en cuanto FUTURO.exe le deja, compra alguna mejora y nodos de la Academia).
+// Desde el tercer regalo hay que lavar para pagar, y se prueban tres maneras de jugar:
+//   contable -> al momento y carísimo · casino -> a la ruleta hasta llegar
+//   empresas -> al cesto lo que no cabe en una apuesta y, el último día, el contable
 // Al perder hace lo mismo que el juego: el rescate bancario (una vez por paso) o vuelve al punto de
 // control. Sirve para ajustar la cadena de deudas.
-function fullRun(maxDays) {
+function launder(SN, how) {
+  const run = SN.State.run, E = SN.Economy, L = SN.Laundry, C = SN.Casino, H = SN.Life;
+  if (!E.dual || run.position) return;
+  if (!SN.Debt.active()) { E.soil(E.clean); return; } // sin deudas, todo a operar
+  if (L.sealed()) return;
+  const owe = run.debt.amount, turns = SN.Debt.turnsLeft(), last = turns <= 1;
+  const miss = () => Math.max(0, owe - E.clean);
+  if (how === 'empresas') {
+    const idle = () => Math.max(0, E.capital - SN.Trading.limit() * 1.3); // lo que no cabe en una apuesta
+    for (const c of [...SN.Data.companies].reverse()) {
+      const can = L.canBuy(c.id);
+      if (can.ok && turns > 5 && can.cost <= idle() * 0.7) L.buy(c.id);
+    }
+    const late = turns <= 2; // (al final, lo que la lavadora pueda con ello)
+    if (late && L.basket > L.capacity()) L.unload(L.basket - L.capacity());
+    L.load(Math.max(0, Math.min(miss() * 1.07 - L.basket, late ? E.capital - 60 : idle(), L.capacity() * (late ? 1 : 2) - L.basket)));
+  } else if (how === 'casino' && (last || E.clean + E.capital * 0.92 >= owe)) {
+    // Al rojo, con la ficha que toca para lo que falta, hasta que la sospecha aconseja parar
+    const v = C.chips();
+    for (let n = 0; n < 400 && miss() > 0 && H.heat < (last ? 92 : 60); n++) {
+      v.forEach((x, i) => { if (!i || x * 1.6 <= miss()) C.setChip(i); });
+      if (!C.canBet(C.chip()) || !C.spin({ red: C.chip() })) break;
+    }
+  }
+  // El contable: en cuanto llega (o, en las otras dos maneras de jugar, lo que falte el último día)
+  if (miss() > 0 && (last || (how === 'contable' && E.clean + E.capital * (1 - L.fee()) >= owe)))
+    L.contable(Math.min(E.capital, Math.ceil(miss() / (1 - L.fee()))));
+}
+function fullRun(maxDays, how) {
   const SN = load({ real: true });
   SN.State.newRun();
-  const S = SN.State, U = SN.Unlocks, T = SN.Trading;
-  let run = S.run, last = -1, rewinds = 0, rescues = 0;
+  const S = SN.State, U = SN.Unlocks, T = SN.Trading, E = SN.Economy;
+  let run = S.run, last = -1, rewinds = 0, rescues = 0, raids = 0;
   const stepDay = {};
   const mark = () => { if (run.step !== last) { last = run.step; stepDay[run.step] = run.day; S.checkpoint('x'); } };
+  // Al volver, un jugador no repite exactamente lo mismo: el bot tampoco (si no, las mismas velas)
+  const rewind = () => { rewinds++; S.restoreCheckpoint(); run = S.run; S.rng.s = (S.rng.s + rewinds * 7919) | 0; };
   mark();
   for (let guard = 0; guard < 20000 && U.step() && run.day <= maxDays; guard++) {
     if (SN.Debt.canPay()) SN.Debt.pay();
@@ -488,101 +521,121 @@ function fullRun(maxDays) {
     if (!st) break;
     if (st.kind === 'item' && U.canBuyItem(st.item).ok) { U.acceptOffer(st.item); continue; }
     if (run.flags.debtPaid) run.flags.academy = true; // Bravo Fines se presenta tras la Pleyzeta
+    // La Policía Fiscal y el sueño, como en el juego: a la tercera redada, vuelta al punto de control
+    if (run.wash.raid) { SN.Life.raid(); raids++; if (run.wash.raids >= SN.Data.heat.raid.max) { rewind(); continue; } }
+    if (run.sleepy) { SN.Life.wake(); T.skipTurn(); continue; }
+    const have = E.total(), owe = SN.Debt.active() ? run.debt.amount : 0;
     for (const n of SN.Academy.buyable()) {
-      const keep = SN.Debt.active() ? run.debt.amount : 0;
-      if (run.capital - n.cost >= Math.max(keep, run.capital * 0.6)) SN.Academy.buy(n.id);
+      if (n.branch === 'casino' && how !== 'casino') continue;
+      if (E.total() - n.cost >= Math.max(owe, have * 0.6)) SN.Academy.buy(n.id);
     }
     // Mejoras a crédito: cuando lo que tiene ya cubre lo que la mejora suma a la deuda y, echando cuentas hasta
     // el plazo (cada turno gana una parte de lo apostado, como mucho medio tope), todavía paga con margen... o, si es
-    // Límite o Multiplicador (hasta ×5, el que usa), le deja más dinero al final que no comprarla
+    // Límite o Multiplicador (hasta ×5, el que usa), le deja más dinero al final que no comprarla. Con dos dineros,
+    // cada dólar de deuda cuesta algo más: hay que lavarlo.
+    const tax = !E.dual ? 1 : how === 'contable' ? 1 / (1 - SN.Laundry.fee()) : 1.12;
     for (const id of ['multiplicador', 'limite', 'analisis', 'suerte', 'resistencia']) {
       const c = SN.Upgrades.canBuy(id);
-      if (!c.ok || run.capital < c.debt || (id === 'multiplicador' && SN.Upgrades.level(id) >= 2)) continue;
+      if (!c.ok || E.total() < c.debt || (id === 'multiplicador' && SN.Upgrades.level(id) >= 2)) continue;
       const nx = SN.Upgrades.next(id), L0 = bestLev(SN, 10), cap = T.bestCap();
       const L1 = id === 'multiplicador' ? nx.value : L0, lim0 = T.limit(), lim1 = id === 'limite' ? nx.value : lim0;
       const turns = SN.Debt.active() ? SN.Debt.turnsLeft() : SN.Data.credit.days * 3;
-      const owed0 = SN.Debt.active() ? run.debt.amount : 0, owed1 = owed0 + c.debt;
-      const proj = (L, lim) => { let x = run.capital; for (let t = 0; t < turns; t++) x += Math.min(cap * 0.47, Math.min(x, lim) * L * 0.045) * 0.5; return x; };
+      const owed0 = owe * tax, owed1 = (owe + c.debt) * tax;
+      const proj = (L, lim) => { let x = E.total(); for (let t = 0; t < turns; t++) x += Math.min(cap * 0.47, Math.min(x, lim) * L * 0.045) * 0.5; return x; };
       const p0 = proj(L0, lim0), p1 = proj(L1, lim1);
-      if (p1 >= 1.3 * owed1 || ((id === 'multiplicador' || id === 'limite') && p1 - owed1 > p0 - owed0)) SN.Upgrades.buy(id);
+      const grows = (id === 'multiplicador' || id === 'limite') && p1 - owed1 > p0 - owed0 && (!E.dual || p1 > 1.1 * owed1);
+      if (p1 >= 1.3 * owed1 || grows) SN.Upgrades.buy(id);
     }
+    launder(SN, how);
+    if (run.wash.raid || SN.Debt.canPay()) continue;
     // ¿Se ha perdido? Rescate (con 2 días más si era por el plazo) o vuelta al punto de control
     const late = (run.debt && run.debt.defaulted) || SN.Debt.hopeless();
-    if (late || run.capital + run.committed < SN.Data.sim.bankruptcyThreshold) {
+    if (late || E.total() < SN.Data.sim.bankruptcyThreshold) {
       if (run.rescue === 'ready') {
         rescues++;
-        SN.Economy.add(S.rescueAmount(), 'rescue');
+        E.add(S.rescueAmount(), 'rescue');
         run.rescue = 'used';
         if (late) { run.debt.deadlineDay = Math.max(run.debt.deadlineDay, run.day) + 2; run.debt.defaulted = false; }
-      } else {
-        // Al volver, un jugador no repite exactamente lo mismo: el bot tampoco (si no, las mismas velas)
-        rewinds++; S.restoreCheckpoint(); run = S.run; S.rng.s = (S.rng.s + rewinds * 7919) | 0;
-      }
+      } else rewind();
       continue;
     }
     // Mercado: el de mayor tope entre los abiertos con pista clara
     let best = null;
     for (const d of SN.Data.markets) {
       if (!U.isUnlocked(d.id)) continue;
-      const h = SN.Market.hint(d.id);
-      if (h.power && (!best || d.cap > best.d.cap || (d.cap === best.d.cap && h.power > best.h.power))) best = { d, h };
+      const h = SN.Market.hint(d.id), c = T.cap(d.id);
+      if (h.power && (!best || c > best.c || (c === best.c && h.power > best.h.power))) best = { d, h, c };
     }
-    if (!best) { T.skipTurn(); continue; }
+    if (!best || (E.dual && SN.Life.stress > 88)) { T.skipTurn(); continue; } // (con los nervios así, descansa)
     run.selected = best.d.id;
     const p = best.h.power;
     // El multiplicador que quiere según la pista o, si todavía no lo ha comprado, el mayor que tenga por debajo
     const lev = bestLev(SN, [1, 2, 2, 5][p]);
-    const want = Math.min(T.maxAmount() * [0, 0.3, 0.6, 1][p], best.d.cap / (lev * 0.06));
+    const want = Math.min(T.maxAmount() * [0, 0.3, 0.6, 1][p], best.c / (lev * 0.06));
     run.form = { amount: Math.max(SN.Data.sim.minInvestment, Math.floor(want)), leverage: lev };
     T.clampForm();
     if (!T.open(best.h.dir)) { T.skipTurn(); continue; }
     T.close();
   }
-  return { done: !U.step(), day: run.day, rewinds, rescues, reached: run.step, stepDay };
+  return { how, done: !U.step(), day: run.day, rewinds, rescues, raids, reached: run.step, stepDay };
 }
 {
-  const N = 30, MAX = 140, runs = [];
-  for (let i = 0; i < N; i++) runs.push(fullRun(MAX));
+  const N = 60, MAX = 140, ways = ['contable', 'casino', 'empresas'], runs = [];
+  for (let i = 0; i < N; i++) runs.push(fullRun(MAX, ways[i % ways.length]));
   const done = runs.filter((r) => r.done);
   const avg = (a, f) => a.reduce((s, r) => s + f(r), 0) / Math.max(1, a.length);
   console.log(`Partida entera (${N} bots, máximo ${MAX} días):`);
   console.log(`  la terminan: ${(done.length / N * 100).toFixed(0)}% · días de media: ${avg(done, (r) => r.day).toFixed(0)} · rescates: ${avg(runs, (r) => r.rescues).toFixed(1)} · vueltas al punto de control: ${avg(runs, (r) => r.rewinds).toFixed(1)}`);
   const by = SN0().Data.chain.map((st, i) => `${st.id}:${avg(runs.filter((r) => r.stepDay[i] != null), (r) => r.stepDay[i]).toFixed(0)}`);
   console.log('  día medio en que empieza cada paso: ' + by.join(' '));
+  const days = ways.map((w) => {
+    const mine = runs.filter((r) => r.how === w), d = avg(mine.filter((r) => r.done), (r) => r.day);
+    console.log(`  lavando con ${w}: ${d.toFixed(0)} días · rescates ${avg(mine, (r) => r.rescues).toFixed(1)} · vueltas ${avg(mine, (r) => r.rewinds).toFixed(1)} · redadas ${avg(mine, (r) => r.raids).toFixed(1)}`);
+    ok(mine.filter((r) => r.done).length / mine.length >= 0.5, `se puede terminar la partida lavando con ${w}`);
+    return d;
+  });
   ok(done.length / N >= 0.5, 'un jugador sensato puede terminar la escalera');
-  // (1.8: un jugador sensato pierde una vez cada una o dos partidas; 30 bots dan una media de ~0.6, con margen)
+  ok(Math.max(...days) <= Math.min(...days) * 1.35, `ninguna manera de lavar deja a las otras en ridículo (${days.map((d) => d.toFixed(0)).join(' / ')} días)`);
+  // (1.8: un jugador sensato pierde una vez cada una o dos partidas; 60 bots dan una media de ~0.9, con margen)
   ok(avg(runs, (r) => r.rewinds + r.rescues) >= 0.25, 'pero no es un paseo: alguna vez se pierde');
   ok(runs.every((r) => r.rewinds < 25), `nunca se queda atascado volviendo al mismo punto de control (máx. ${Math.max(...runs.map((r) => r.rewinds))})`);
 }
 
-// 19) La Academia de Bravo Fines: en orden, negocios que pagan cada mañana, tiburón, Plan B y letra pequeña
+// 19) La Academia de Bravo Fines: en orden, trucos que valen con mucho dinero y, con los dos dineros, sus contactos
 {
   const SN = load();
   SN.State.newRun();
   const run = SN.State.run, A = SN.Academy;
   SN.Luck.today = () => null; // sin bonificaciones de la suerte
   run.capital = 100000;
-  ok(!A.canBuy('limonada').ok, 'la Academia está cerrada hasta que Bravo se presenta');
+  ok(!A.canBuy('tiburon').ok, 'la Academia está cerrada hasta que Bravo se presenta');
   run.flags.academy = true;
-  ok(!A.canBuy('chicles').ok && A.canBuy('chicles').locked, 'cada nodo necesita el anterior de su rama');
-  ok(!A.canBuy('foodtruck').ok && A.canBuy('foodtruck').soon, 'los avances futuros salen como "Próximamente"');
-  ok(A.buy('limonada') && A.buy('chicles') && run.capital === 100000 - 200 - 1200, 'se compran con dinero, en orden');
-  ok(A.buy('limonada') === false, 'no se compra dos veces');
-  let inc = null;
-  SN.Events.on('academy:income', (d) => { inc = d; });
-  run.debt.paid = true; run.flags.debtPaid = true;
-  const c0 = run.capital;
-  for (let i = 0; i < 3; i++) SN.Trading.skipTurn();
-  ok(inc && inc.amount === 140 && run.capital === c0 + 140, `los negocios pagan cada mañana (+$${inc && inc.amount})`);
+  ok(!A.canBuy('planb').ok && A.canBuy('planb').locked, 'cada nodo necesita el anterior de su rama');
+  ok(A.canBuy('vip').soon && !A.canBuy('vip').ok, 'los tratos con el casino no se venden antes del dinero sucio');
+  ok(A.buy('tiburon') && A.buy('planb') && run.capital === 100000 - 500 - 3000, 'se compran con dinero, en orden');
+  ok(A.buy('tiburon') === false, 'no se compra dos veces');
+  ok(!SN.Data.academy.branches.some((b) => b.id === 'negocios') && A.nodes().every((n) => !n.income && !n.soon), 'ya no quedan negocios pequeños ni huecos de "Próximamente"');
   // Tiburón: +5% en cada ganancia; Plan B: la primera pérdida del día, a la mitad
-  A.buy('tiburon'); A.buy('planb');
   ok(A.bonus(1000) === 50 && A.bonus(-1000) === 0, 'Mentalidad de tiburón: +5% solo si ganas');
   run.planBDay = 0;
   ok(A.halve(-400) === -200 && A.halve(-400) === -400 && A.halve(300) === 300, 'Plan B: solo la primera pérdida del día, a la mitad');
   const before = SN.Unlocks.offer('tele').debt;
   A.buy('letrapeq');
   ok(SN.Unlocks.offer('tele').debt === Math.round(before * 0.9), 'leer la letra pequeña: las ofertas traen un 10% menos de deuda');
-  ok(SN.Data.academy.branches.every((b) => b.nodes.some((n) => n.soon)), 'cada rama deja hueco para futuras versiones');
+  // Con dos dineros
+  run.flags.dirty = true; run.capital = 1e6; run.clean = 0;
+  ok(A.buy('insider') && run.markets[A.insider()].unlocked, 'información privilegiada: hoy lo sabes todo de un mercado abierto');
+  run.selected = A.insider();
+  const h1 = SN.Market.hint(run.selected).z, f1 = SN.Market.forecast(run.selected).z;
+  ok(near(h1, f1, 1e-9), 'en ese mercado, la PISTA no tiene error');
+  ok(SN.Laundry.fee() === 0.3 && A.buy('contable') && SN.Laundry.fee() === 0.15, 'el contable creativo se queda la mitad');
+  ok(A.buy('abogado') && A.buy('vip') && A.buy('gafas') && A.buy('amuleto') && run.clean === 0, 'se pagan con dinero sucio');
+  ok(A.owned().length === A.nodes().length && !A.buyable().length, 'los nueve nodos se pueden tener');
+  // Una partida de antes, con negocios comprados: Bravo devuelve lo que costaron
+  const old = JSON.parse(JSON.stringify(run));
+  old.academy = { limonada: true, chicles: true }; old.capital = 1000; old.flags.dirty = true;
+  SN.State.upgrade(old);
+  ok(old.capital === 1000 + 200 + 1200 && !old.academy.limonada, 'los negocios de una partida antigua se devuelven');
 }
 
 // 20) Palabras clave: dinero en dorado (con sus 7 en arcoíris), "siete", suerte en verde y FUTURO.exe cifrado
@@ -779,6 +832,243 @@ function SN0() { return load(); }
   // Todos los objetos que se puede llevar el embargo tienen su nombre para la lista del agente
   const ids = ['pleyzeta', ...SN.Data.keyItems.map((k) => k.id), ...SN.Data.shop.map((s) => s.id), ...SN.Data.luck.golden.map((g) => g.id)];
   ok(ids.every((id) => F.police.goods[id]), 'la Policía Fiscal sabe nombrar todo lo que se puede tener');
+}
+
+// 23) Dos dineros: desde el tercer regalo, el sucio es para apostar y el limpio para pagar fuera
+const rich = (over) => {
+  const SN = load();
+  SN.State.newRun();
+  const run = SN.State.run;
+  run.debt.paid = true; run.debts.push(run.debt); run.flags.debtPaid = run.flags.academy = true;
+  run.step = SN.Unlocks.index('regalo3'); run.stepOpen = false;
+  for (const id of ['tecno']) SN.Unlocks.unlock(id);
+  SN.Unlocks.check();                       // el tercer regalo: los dos dineros y la lavandería
+  Object.assign(run, { capital: 50000, clean: 0 }, over);
+  SN.Luck.today = () => null;
+  return SN;
+};
+{
+  const SN = load();
+  SN.State.newRun();
+  const run = SN.State.run, E = SN.Economy;
+  ok(!E.dual && !SN.Casino.unlocked() && !SN.Laundry.unlocked() && E.wallet === run.capital, 'hasta el tercer regalo hay un solo dinero, y ni casino ni lavandería');
+  E.addClean(0); SN.Life.addHeat(50); SN.Life.addStress(50);
+  ok(run.heat === 0 && run.stress === 0, 'antes del dinero sucio no hay sospecha ni estrés');
+}
+{
+  const SN = rich(), run = SN.State.run, E = SN.Economy;
+  ok(E.dual && run.debt.id === 'regalo3' && run.debt.amount === 10000 && SN.Laundry.level('negocios') === 1, 'el tercer regalo trae los dos dineros y una lavandería');
+  ok(!SN.Debt.canPay() && E.wallet === 0 && !E.affords(45), 'con $50,000 sucios no se paga la deuda ni se compra en la tienda');
+  E.addClean(10000);
+  ok(SN.Debt.canPay() && SN.Debt.pay() && run.clean === 0 && run.capital === 50000, 'la deuda se paga con dinero limpio');
+  E.addClean(3000);
+  ok(E.soil(1000) === 1000 && run.clean === 2000 && run.capital === 51000, 'ensuciar es gratis: de limpio a sucio, dólar a dólar');
+  ok(E.total() === 53000 && E.worth() === E.total() + SN.Laundry.value(), 'el patrimonio cuenta los dos dineros y las empresas');
+}
+{
+  // Al vencer el plazo: el cobrador completa con sucio, que vale la mitad, y también mira en la lavadora
+  const at = (over) => { const SN = rich(over), run = SN.State.run; run.day = run.debt.deadlineDay; run.turn = 2; run.wash.cos.negocios = null; return SN; };
+  let SN = at({ capital: 9000, clean: 6000 });
+  SN.Trading.skipTurn();
+  ok(SN.State.run.debt.paid && SN.State.run.debt.dirty === 8000 && SN.State.run.clean === 0 && SN.State.run.capital === 1000, 'le faltan $4,000 limpios: el cobrador se lleva $8,000 sucios');
+  SN = at({ capital: 5000, clean: 6000 }); SN.State.run.wash.basket = 4000;
+  SN.Trading.skipTurn();
+  ok(SN.State.run.debt.paid && SN.State.run.capital === 0 && SN.State.run.wash.basket === 1000, 'y lo que falte, de la lavadora');
+  SN = at({ capital: 7999, clean: 6000 });
+  SN.Trading.skipTurn();
+  ok(SN.State.run.debt.defaulted, 'si ni así alcanza, embargo');
+}
+
+// 24) BETPLEY: cada juego devuelve de media lo que dice su letra pequeña, y siempre menos de lo que apuestas
+{
+  const SN = rich({ capital: 1e9 }), run = SN.State.run, C = SN.Casino, D = SN.Data.casino;
+  SN.Life.addHeat = () => 0; SN.Life.addStress = () => 0; // (solo se mide el dinero)
+  ok(['ruleta', 'slot', 'rasca', 'flaco', 'pollo', 'jet'].every((g) => D.rtp[g] < 0.95 && D.rtp[g] > 0.6), 'todos los juegos dan ventaja a la casa, sin ser un robo a mano armada');
+  C.setChip(0);
+  const chip = C.chip();
+  const play = {
+    ruleta: () => C.spin({ red: chip }),
+    slot: () => C.pull(),
+    rasca: () => C.scratch(),
+    pollo: () => { C.polloStart('facil'); let r = C.polloStep(); for (let k = 0; k < 2 && !r.dead; k++) r = C.polloStep(); return r.dead ? r : C.polloCash(); },
+    jet: () => { C.jetStart(); return C.jetCash(2) || C.jetCrash(); },
+  };
+  const N = 40000, out = [];
+  for (const [g, f] of Object.entries(play)) {
+    let won = 0;
+    for (let i = 0; i < N; i++) won += f().won;
+    const got = won / (N * chip);
+    out.push(`${g} ${(got * 100).toFixed(1)}%`);
+    // (la tragaperras y el rasca reparten premios raros y grandes: necesitan más margen)
+    ok(Math.abs(got - D.rtp[g]) < (g === 'slot' || g === 'rasca' ? 0.12 : 0.04), `${g} devuelve lo que dice (${(got * 100).toFixed(1)}% de ${(D.rtp[g] * 100).toFixed(1)}%)`);
+  }
+  console.log('  BETPLEY devuelve: ' + out.join(' · '));
+  ok(C.edge('ruleta') === 8 && C.edge('jet') === 8 && C.edge('pollo') === 10, 'la letra pequeña dice cuánto se queda la casa');
+  // La ruleta: 36 números y tres ceros con los que solo gana la casa
+  ok(D.ruleta.wheel.length === 39 && new Set(D.ruleta.wheel).size === 39 && D.ruleta.zeros.every((z) => D.ruleta.wheel.includes(z)), 'la rueda tiene los 36 números y tres ceros');
+  ok(!['red', 'black', 'even', 'odd', 'd1'].some((k) => C.wins(k, '000')) && C.wins('n000', '000') && C.wins('n0', '0') && !C.wins('n0', '00'), 'con un cero pierden todas las apuestas menos la suya');
+  ok(C.wins('d2', 13) && C.wins('d2', 24) && !C.wins('d2', 25) && C.wins('red', 7) && C.wins('odd', 7) && C.wins('n7', 7), 'docenas, colores, pares y números');
+  // Tragaperras: los tres rodillos enseñan justo el premio que toca
+  let bad = 0;
+  for (let i = 0; i < 4000; i++) {
+    const r = C.pull(), n = {}; for (const x of r.reels) n[x] = (n[x] || 0) + 1;
+    const three = Object.keys(n).find((k) => n[k] === 3), pair = n.cereza === 2;
+    if (r.prize ? (r.prize.n === 3 ? three !== r.prize.sym : !pair) : three || pair) bad++;
+  }
+  ok(!bad, 'los rodillos nunca enseñan un premio que no se paga, ni al revés');
+  bad = 0;
+  for (let i = 0; i < 2000; i++) {
+    const r = C.scratch(), n = {}; for (const x of r.cells) n[x] = (n[x] || 0) + 1;
+    const hit = Object.keys(n).filter((k) => n[k] >= 3);
+    if (r.cells.length !== 9 || (r.prize ? hit.join() !== String(r.prize.k) : hit.length)) bad++;
+  }
+  ok(!bad, 'Rasca y Pierde: tres iguales si hay premio, y solo si lo hay');
+  // El Flaco: el sorteo es por la mañana y paga por las cifras del final
+  ok(C.match('1234', '9934') === 2 && C.match('1234', '1234') === 4 && C.match('1234', '1235') === 0, 'El Flaco cuenta las cifras acertadas por el final');
+  const c0 = run.capital, w0 = run.clean;
+  ok(C.buyTicket('0007') && !C.buyTicket('0007') && run.capital === c0 - chip, 'el billete se paga al comprarlo y el número no se repite');
+  let draw = null; SN.Events.on('casino:draw', (r) => { draw = r; });
+  C.number = () => '4107';
+  for (let i = 0; i < 3; i++) SN.Trading.skipTurn();
+  ok(draw && draw.win === '4107' && draw.tickets[0].hit === 2 && run.clean === w0 + chip * D.flaco.pays[2] && !C.tickets().length, 'el sorteo sale a la mañana siguiente y se cobra solo');
+}
+{
+  // Solo con dinero sucio, y lo que se gana sale limpio
+  const SN = rich({ capital: 1000, clean: 90000 }), run = SN.State.run, C = SN.Casino;
+  ok(JSON.stringify(C.chips()) === '[100,250,500,1000]' && C.setChip(3) && C.chip() === 1000, 'las fichas van con la deuda de ahora');
+  C.jetStart(); run.casino.round.crash = 9;
+  const r = C.jetCash(3);
+  ok(run.capital === 0 && run.clean === 93000 && r.won === 3000, 'se apuesta sucio y se cobra limpio');
+  ok(!C.canBet(100) && C.pull() === null && C.spin({ red: 100 }) === null && C.jetStart() === null && C.polloStart('facil') === null && C.buyTicket('1111') === null, 'sin dinero sucio no se juega, aunque te sobre limpio');
+  ok(run.heat > 0 && run.heat <= SN.Data.heat.round, 'cada premio levanta sospechas');
+  run.capital = 5000; run.heat = 60;
+  ok(C.chipLocked(3) && C.chip() === 500, 'con la sospecha alta, la ficha grande se retira');
+  // Una ronda a medias al cerrar el juego: el pollo cobra lo que llevaba, el jet se va sin ti
+  C.setChip(0); C.polloStart('facil'); run.casino.round.fate = 9; C.polloStep(); C.polloStep();
+  const c1 = run.clean; C.recover();
+  ok(run.clean === c1 + Math.round(100 * C.polloMul('facil', 2)) && !run.casino.round, 'recargar con el pollo en la carretera: cobra lo que llevaba');
+  C.jetStart(); const c2 = run.clean; C.recover();
+  ok(run.clean === c2 && !run.casino.round, 'recargar con el jet en el aire: se ha ido sin ti');
+  // Dos ceros en la cuenta y un pleno por delante: todavía no se ha perdido
+  run.capital = 3000; run.clean = 0; run.heat = 0; run.debt.amount = 90000; run.debt.deadlineDay = run.day; run.turn = 2;
+  ok(!SN.Debt.hopeless(), 'mientras un pleno en la ruleta pueda salvarte, la partida sigue');
+  run.wash.sealed = 2;
+  ok(SN.Debt.hopeless() && !C.canBet(100), 'con el casino precintado, no');
+}
+
+// 25) La Lavandería: empresas que lavan cada turno y crecen, y los otros apaños
+{
+  const SN = rich(), run = SN.State.run, L = SN.Laundry, LV = SN.Data.companyLevels;
+  SN.Life.addHeat = () => 0;
+  L.load(4000);
+  ok(L.basket === 4000 && run.capital === 46000 && L.capacity() === LV[0].wash, 'los billetes esperan en el cesto');
+  SN.Trading.skipTurn();
+  ok(L.basket === 4000 - LV[0].wash && run.clean === LV[0].wash * (1 - LV[0].fee), `cada turno salen limpios los que caben, menos la comisión ($${run.clean})`);
+  ok(L.unload() === 4000 - LV[0].wash && L.basket === 0, 'y se pueden sacar cuando quieras');
+  ok(L.canBuy('salud').ok && !L.canBuy('mineria').ok && L.canBuy('mineria').locked && !L.canBuy('negocios').ok, 'una empresa por mercado abierto; crecer, cuando toca');
+  run.step = SN.Unlocks.index('reloj');
+  const m = run.markets.salud; m.price = m.anchor;
+  const c0 = run.capital = 1e6;
+  for (let i = 0; i < 4; i++) L.buy('salud');
+  const paid = LV.reduce((s, d) => s + d.cost, 0);
+  ok(L.level('salud') === 4 && run.capital === c0 - paid && near(L.valueOf('salud'), paid, paid * 0.05), `de herbolario a farmacéutica ($${paid})`);
+  ok(L.canBuy('salud').max && L.name('salud') === 'Farmacéutica', 'el nivel 4 es el último');
+  ok(!L.canSell('salud').ok, 'no se vende el mismo día que se compra');
+  run.day++;
+  m.price = m.anchor * 1.2;
+  ok(near(L.valueOf('salud'), paid * 1.2, paid * 0.05), 'si su mercado sube, la empresa vale más');
+  // Poder: la PISTA, el tope y la noticia filtrada, también en el mercado negro del mismo sector
+  ok(L.power('salud_negro', 'hint') && L.hintMul('salud') < 1 && SN.Trading.cap('salud') === 450 && L.hintMul('tecno') === 1, 'dan poder solo en su sector');
+  m.events = []; const z0 = SN.Market.forecast('salud').z;
+  ok(L.leak('salud', 1) && SN.Market.forecast('salud').z > z0 + 0.5 && !L.canLeak('salud'), 'filtrar una noticia empuja el precio, una vez al día');
+  const w0 = run.clean, sale = L.salePrice('salud');
+  ok(sale === Math.round(L.valueOf('salud') * 0.85) && L.sell('salud') === sale && run.clean === w0 + sale && L.level('salud') === 0, 'se vende cobrando limpio, con un 15% de descuento');
+  // El contable, la subasta, la campaña y el cerdito de Timmy
+  run.capital = 20000; run.clean = 0;
+  ok(L.contable(10000) === 7000 && run.clean === 7000 && run.capital === 10000, 'el contable creativo: al momento, pero se queda el 30%');
+  const g = L.gallery();
+  ok(g.length === 3 && JSON.stringify(L.gallery()) === JSON.stringify(g) && L.buyArt(0) && !L.buyArt(1), 'la subasta: tres cuadros al día y se compra uno');
+  let sold = null; SN.Events.on('laundry:auction', (r) => { sold = r; });
+  for (let i = 0; i < 3; i++) SN.Trading.skipTurn();
+  ok(sold && sold.clean === Math.round(g[0].price * sold.k) && !run.wash.art, 'a la mañana siguiente se subasta');
+  const v = L.timmyMax(), st0 = run.stress;
+  ok(L.timmyUse() === v && !L.timmyUse() && run.stress > st0, 'usar el cerdito de Timmy: gratis, una vez al día y con mucha culpa');
+  run.clean = 1e5;
+  for (let i = 0; i < 9 && !L.timmyDone(); i++) { L.timmyGive(); run.day++; }
+  ok(L.timmyDone() && run.wash.pig === SN.Data.laundry.timmy.goal && L.timmyGive() === 0, 'llenárselo hasta su bici');
+}
+
+// 26) Sospecha, estrés y casa
+{
+  const SN = rich(), run = SN.State.run, H = SN.Life, D = SN.Data;
+  const seen = []; SN.Events.on('heat:level', (d) => seen.push(d.level));
+  let raid = 0; SN.Events.on('heat:raid', () => raid++);
+  H.addHeat(26); H.addHeat(30); H.addHeat(25);
+  ok(seen.join() === '1,2,3' && SN.Laundry.slow() === 0.5, 'la sospecha avisa por niveles; con la policía encima, las empresas van a medias');
+  run.wash.basket = 1000;
+  H.addHeat(50);
+  ok(raid === 1 && run.wash.raid && run.heat === 100, 'a 100, redada');
+  const got = H.raid();
+  ok(got === 20400 && run.capital === 30000 && run.wash.basket === 600 && run.wash.sealed === 3 && run.heat === 30, 'se llevan el 40% del sucio (y de la lavadora) y lo precintan todo');
+  ok(!SN.Casino.canBet(100) && SN.Laundry.load(100) === 0 && SN.Laundry.contable(100) === 0, 'precintado: ni casino ni lavandería');
+  for (let i = 0; i < 3; i++) SN.Trading.skipTurn();
+  ok(run.wash.sealed === 0 && SN.Casino.canBet(100), 'a los tres turnos se quita el precinto');
+  run.academy.abogado = true; run.capital = 10000; run.wash.basket = 0;
+  ok(H.raid() === 2000, 'con el abogado de guardia, la mitad');
+  // La campaña baja la sospecha; esperar, también
+  run.heat = 60; run.wash.used = {}; run.capital = 50000;
+  ok(SN.Laundry.campana() > 0 && run.heat === 35, 'donar a la campaña de Trompa: 25 menos de sospecha');
+  // Estrés
+  run.stress = 0; run.sleepy = false;
+  ok(H.calm() && SN.Upgrades.value('suerte') !== undefined, 'con 0 de estrés, en calma');
+  H.lost(run.capital + run.clean);
+  ok(run.stress > 0 && run.stress <= D.stress.loss, 'perder duele según lo que tenías');
+  let slept = 0; SN.Events.on('stress:sleep', () => slept++);
+  H.addStress(200);
+  ok(slept === 1 && run.sleepy && run.stress === 100, 'a 100 te duermes');
+  H.wake();
+  ok(!run.sleepy && run.stress === D.stress.sleepTo, 'y te despiertas algo mejor');
+  ok(H.relax('cat') && !H.relax('cat') && H.relax('console'), 'el gato y la consola: un respiro al día cada uno');
+  // Casa
+  run.clean = 0;
+  ok(!H.canBuyHome().ok, 'la casa no se paga con dinero sucio');
+  run.clean = 1e6;
+  const w = SN.Economy.worth();
+  while (H.canBuyHome().ok) H.buyHome();
+  ok(run.home === D.homes.length - 1 && H.canBuyHome().owned, 'seis casas, en orden, hasta el ático');
+  ok(near(SN.Economy.worth(), w, 2) && H.homeValue() === D.homes.reduce((s, h) => s + h.cost, 0), 'la casa cuenta como patrimonio: mudarse no aleja la meta');
+  ok(H.morningCalm() >= 22, 'y cada mañana quita estrés');
+}
+
+// 27) Mercados que se contagian y rivales
+{
+  const SN = rich(), run = SN.State.run, D = SN.Data, W = SN.World;
+  const all = new Set(Object.values(D.marketEvents).flat().map((e) => e.id));
+  ok(Object.keys(D.links).length >= 6 && Object.entries(D.links).every(([id, l]) => all.has(id) && D.marketById(l.to) && Math.abs(l.dir) === 1), 'el efecto dominó une noticias que existen con mercados que existen');
+  for (const d of D.markets) { run.markets[d.id].unlocked = true; run.markets[d.id].events = []; }
+  const [id, link] = Object.entries(D.links)[0], from = Object.keys(D.marketEvents).find((m) => D.marketEvents[m].some((e) => e.id === id));
+  SN.Market.addEvent(run.markets[from], D.marketEvents[from].find((e) => e.id === id));
+  const ev = run.markets[link.to].events[0];
+  ok(ev && ev.domino && Math.sign(ev.trend) === link.dir && Math.abs(ev.trend) === D.domino.trend, `una noticia en ${from} mueve ${link.to}`);
+  ok(!run.markets[from].events.some((e) => e.domino), 'y el contagio no rebota');
+  // Rivales
+  for (const d of D.markets) run.markets[d.id].events = [];
+  const news = []; SN.Events.on('rival:news', (n) => news.push(n));
+  ok(W.rival('tiburon') && D.markets.some((d) => run.markets[d.id].events.some((e) => e.id === 'rival-tiburon')), 'El Tiburón compra y el precio lo nota');
+  for (let i = 0; i < 30; i++) {
+    W.rival('analista');
+    const n = news.pop(), z = SN.Market.forecast(n.market).z;
+    if ((n.tone === 'pos') !== (z >= 0)) { ok(false, 'La Analista siempre dice la verdad'); break; }
+    if (i === 29) ok(true, 'La Analista siempre dice la verdad');
+  }
+  run.wash.cos = { salud: { lv: 2, paid: 9500, day: 1 } };
+  W.rival('magnate');
+  ok(SN.Laundry.bid('salud') > 1 && SN.Laundry.salePrice('salud') > SN.Laundry.valueOf('salud'), 'El Magnate paga más de lo que vale, solo hoy');
+  run.day++;
+  ok(SN.Laundry.bid('salud') === 0, 'mañana la oferta ya no está');
+  const art = fs.readFileSync(path.join(ROOT, 'js/render/news-art.js'), 'utf8');
+  ok(D.rivals.list.every((r) => new RegExp('\\n    ' + r.id + '\\(g\\) \\{').test(art)), 'los cuatro rivales tienen su foto');
+  ok(D.chapters.slice(0, -1).every((c) => D.stepById(c.step)), 'cada capítulo empieza en un paso de la historia');
 }
 
 console.log(`\n${passed} correctas, ${failed} fallos`);

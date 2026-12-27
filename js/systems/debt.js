@@ -15,12 +15,12 @@
     daysLeft() { return this.active() ? Math.max(0, S.run.debt.deadlineDay - S.run.day + 1) : 0; },
     canPay() { return this.active() && !S.run.position && SN.Economy.wallet >= S.run.debt.amount; },
     // Dinero sucio que se llevaría el cobrador para completar el pago al vencer el plazo (0: no hace falta o
-    // todavía no hay dos dineros; Infinity: ni así alcanza)
+    // todavía no hay dos dineros; Infinity: ni así alcanza). También mira dentro de la lavadora.
     dirtyCost() {
       const d = S.run.debt, E = SN.Economy;
       if (!this.active() || !E.dual || E.clean >= d.amount) return 0;
       const cost = (d.amount - E.clean) * D.dirty.collector;
-      return cost <= E.capital ? cost : Infinity;
+      return cost <= E.capital + S.run.wash.basket ? cost : Infinity;
     },
 
     // Turnos que quedan para operar antes de que venza el plazo
@@ -80,6 +80,7 @@
     payDirty() {
       const d = S.run.debt, cost = this.dirtyCost();
       if (!cost || cost === Infinity) return false;
+      if (cost > SN.Economy.capital) SN.Laundry.unload(cost - SN.Economy.capital);
       SN.Economy.spendClean(SN.Economy.clean, 'debt');
       SN.Economy.spend(cost, 'debt');
       d.dirty = cost;

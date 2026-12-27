@@ -20,7 +20,7 @@
   //   hint -> la PISTA se lee mejor · cap -> más tope por apuesta · leak -> filtrar una noticia al día
   // Su valor sigue al precio del mercado: se compran con dinero sucio y se venden cobrando limpio.
   D.companyLevels = [
-    { cost: 1500, wash: 1000, fee: 0.08, step: 'regalo3' },
+    { cost: 1500, wash: 1500, fee: 0.08, step: 'regalo3' },
     { cost: 8000, wash: 3000, fee: 0.06, step: 'moto', power: 'hint' },
     { cost: 26000, wash: 8000, fee: 0.05, step: 'regalo4', power: 'cap' },
     { cost: 80000, wash: 20000, fee: 0.04, step: 'reloj', power: 'leak' },
