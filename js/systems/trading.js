@@ -17,7 +17,8 @@
     limit() { return SN.Upgrades.value('limite') || D.sim.baseInvestLimit; },
 
     // Tope por apuesta de un mercado (lo máximo que se gana o se pierde en una operación)
-    cap(id) { const d = SN.Market.def(id); return (d && d.cap) || Infinity; },
+    // (con una empresa grande en el sector, el tope sube: SN.Laundry.capMul)
+    cap(id) { const d = SN.Market.def(id); return d && d.cap ? Math.round(d.cap * SN.Laundry.capMul(id)) : Infinity; },
     // El mejor tope entre los mercados abiertos (para saber si todavía se llega a pagar)
     bestCap() {
       let best = 0;
@@ -103,8 +104,8 @@
       const entry = m.price;
       const tutorial = !!opts.tutorial;
       const n = tutorial ? D.sim.tutorial.candles : def.candles;
-      // SUERTE (y la Bendición de la Fortuna, un nivel más ese día)
-      const ctx = { direction, luck: SN.Upgrades.value('suerte') + (SN.Luck && !tutorial ? SN.Luck.luckBoost() : 0), tutorial };
+      // SUERTE (y un nivel más con la Bendición de la Fortuna ese día, y otro si vives en calma)
+      const ctx = { direction, luck: SN.Upgrades.value('suerte') + (SN.Luck && !tutorial ? SN.Luck.luckBoost() : 0) + (SN.Life.calm() ? 1 : 0), tutorial };
       const twistAt = this.planTwist(def, n, tutorial);
 
       const candles = [];

@@ -35,11 +35,21 @@
     // LOS DESFASADOS: una capucha vacía (no se le ve la cara)
     avaSer: ['....kkkk....', '...kllllk...', '..kllllllk..', '..klKKKKlk..', '..lKKKKKKl..', '..lKKyyKKl..', '..lKKKKKKl..',
       '..llKKKKll..', '.kllllllllk.', '.kllllllllk.', 'kllllllllllk', 'kllllllllllk'],
+    // --- Los dos dineros y los medidores (8x8 y 10x8) ---
+    drop: ['...bb...', '...bc...', '..bccc..', '..bccc..', '.bccccC.', '.bbcccC.', '.ccccCC.', '..CCCC..'],
+    eye: ['..kkkkkk..', '.kwwwwwwk.', 'kwwwrrwwwk', 'kwwrKKrwwk', 'kwwrKKrwwk', 'kwwwrrwwwk', '.kwwwwwwk.', '..kkkkkk..'],
+    head: ['..ZZZZZZ..', '.ZZZZZZZZ.', '.ZssssssZ.', '.sKKssKKS.', '.ssssssSS.', '.sKwKwKwS.', '..sKKKKS..', '...SSSS...'],
     // --- Academia de Bravo Fines (12x12) ---
-    limonada: ['......kk....', '.....kuk....', '..kkkkkkkk..', '..kwwwwwwk..', '..kuyuuyuk..', '..kuyyyyuk..', '..kuuyuuuk..',
-      '..kuuuuuyk..', '..kyuuyuuk..', '..kuuuuuuk..', '...kkkkkk...', '............'],
-    chicles: ['...kkkkkk...', '..krrrrrrk..', '.krwgwywcrk.', '.krgwywcwrk.', '.krwywcwgrk.', '..krrrrrrk..', '...kRRRRk...',
-      '...kRkkRk...', '...kRRRRk...', '...kRRRRk...', '..kkkkkkkk..', '............'],
+    calculadora: ['..kkkkkkkk..', '..kllllllk..', '..klhhhhlk..', '..klhhhhlk..', '..kllllllk..', '..klwlwlrk..', '..kllllllk..',
+      '..klwlwlrk..', '..kllllllk..', '..klwlwlgk..', '..kllllllk..', '..kkkkkkkk..'],
+    maletin: ['............', '....kkkk....', '....k..k....', '.kkkkkkkkkk.', '.kooooooook.', '.koOOOOOOok.', '.koOyOOyOok.',
+      '.kkkkkkkkkk.', '.koOOOOOOok.', '.kOOOOOOOOk.', '.kkkkkkkkkk.', '............'],
+    corona: ['............', 'k....kk....k', 'yk..kyyk..ky', 'yyk.kyyk.kyy', 'yyykyyyykyyy', 'yuyyyuuyyyuy', 'yyyyyyyyyyyy',
+      'yrryybbyyrry', 'yyyyyyyyyyyy', 'YYYYYYYYYYYY', 'kkkkkkkkkkkk', '............'],
+    gafas: ['............', '............', '............', 'kkkkkkkkkkkk', 'kcCKKkkcCKKk', 'kCKKKkkCKKKk', 'kKKKKk.kKKKk',
+      '.kKKk...kKk.', '..kk.....k..', '............', '............', '............'],
+    pata: ['....yy......', '...y..y.....', '....yy......', '....kk......', '...kwwk.....', '...kwwk.....', '...kwwwk....',
+      '...kwwwwk...', '...kwwwwwk..', '...kwpwpwk..', '....kwwwk...', '.....kkk....'],
     lavadora: ['.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwrwgwwwwk.', '.kkkkkkkkkk.', '.kwwkkkkwwk.', '.kwkccbckwk.', '.kwkcccckwk.',
       '.kwkcbcckwk.', '.kwwkkkkwwk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '............'],
     tiburon: ['............', '.....k......', '....kck.....', '...kccck....', '..kccccck..k', '.kccccccckck', 'kcwcccccccck',
@@ -70,6 +80,8 @@
     maneki: ['.k.......k..', '.kk.....kk..', '.kwkkkkkwk..', '.kwwwwwwwk..', '.kwkwwwkwk..', '.kwwwrwwwk..', '.kwwwwwwwk.k', '..kwwwwwk.kw', '.kwwyywwwkwk', '.kwwwwwwwkk.', '.kwwwwwwwk..', '..kkkkkkk...'],
     herradura: ['..kkk..kkk..', '.kyyk..kyyk.', '.kyuk..kuyk.', 'kyyk....kyyk', 'kyuk....kuyk', 'kyyk....kyyk', 'kyyk....kyyk', 'kyyyk..kyyyk', '.kyyykkkyyk.', '..kyyyyyyk..', '...kkkkkk...', '............'],
     billete: ['............', '............', 'kkkkkkkkkkkk', 'kgggggggggGk', 'kgGgggkkkgGk', 'kgggggggkgGk', 'kggggggkggGk', 'kgGggggkggGk', 'kggggggkggGk', 'kkkkkkkkkkkk', '............', '............'],
+    ficha: ['....kkkk....', '..kkwrrwkk..', '.kwrrrrrrwk.', '.krrwwwwrrk.', 'kwrwrrrrwrwk', 'krrwrwwrwrrk', 'krrwrwwrwrrk', 'kwrwrrrrwrwk', '.krrwwwwrrk.', '.kwrrrrrrwk.', '..kkwrrwkk..', '....kkkk....'],
+    casa: ['.....kk.....', '....koOk....', '...koooOk...', '..koooooOk..', '.koooooooOk.', 'kkkkkkkkkkkk', '.kwwwwwwwwk.', '.kwccwwbbwk.', '.kwccwwbbwk.', '.kwwwwwbbwk.', '.kwwwwwbbwk.', '.kkkkkkkkkk.'],
     estrella: ['.....yy.....', '.....yy.....', '....yuuy....', 'yyyyyuuyyyyy', '.yuuuuuuuuy.', '..yuuuuuuy..', '...yuuuuy...', '...yuyyuy...', '..yuy..yuy..', '..yy....yy..', '.y........y.', '............'],
     flecha: ['.....kk.....', '....kggk....', '...kgggGk...', '..kggggGGk..', '.kkkgggGkkk.', '...kgggGk...', '...kgggGk...', '...kgggGk...', '...kgggGk...', '...kkkkkk...', '............', '............'],
     llave: ['............', '.kkkk.......', 'kyyyyk......', 'kyk.yk......', 'kyyyykkkkkkk', '.kkkkyyyyyyk', '.....kkykyk.', '.......k.k..', '............', '............', '............', '............'],
@@ -378,7 +390,8 @@
       return c;
     },
     get(name) {
-      if (!cache[name]) cache[name] = Px.fromRows(DEFS[name]);
+      // (los iconos que se dibujan por código se apuntan como función: js/render/casino-art.js)
+      if (!cache[name]) cache[name] = typeof DEFS[name] === 'function' ? DEFS[name]() : Px.fromRows(DEFS[name]);
       return cache[name];
     },
     // Data URL escalada (fondos CSS, cursores)

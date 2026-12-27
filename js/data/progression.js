@@ -48,7 +48,7 @@
     { id: 'tele', kind: 'item', item: 'tele', story: 'item1' },
     { id: 'regalo2', kind: 'gift', upgrade: 'analisis', markets: ['tecno'], debt: 1200, days: 8, story: 'gift2' },
     { id: 'movil', kind: 'item', item: 'movil', story: 'item2' },
-    { id: 'regalo3', kind: 'gift', upgrade: 'suerte', markets: ['negocios'], debt: 10000, days: 8, story: 'gift3' },
+    { id: 'regalo3', kind: 'gift', upgrade: 'suerte', markets: ['negocios'], debt: 10000, days: 9, story: 'gift3' },
     { id: 'moto', kind: 'item', item: 'moto', story: 'item3' },
     { id: 'regalo4', kind: 'gift', upgrade: 'resistencia', markets: ['mineria'], debt: 70000, days: 9, story: 'gift4' },
     { id: 'reloj', kind: 'item', item: 'reloj', story: 'item4' },

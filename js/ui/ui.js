@@ -11,6 +11,7 @@
     busy: false,
     allow: null,       // durante el tutorial: lista de acciones permitidas
     cap: { shown: 0, from: 0, to: 0, t: 1 },
+    cln: { shown: 0, from: 0, to: 0, t: 1 }, // lo mismo para el dinero limpio
     spotEl: null, arrowEl: null, spotSel: null,
     live: null,        // marcador de la operación en curso
     daysKey: '',
@@ -20,6 +21,8 @@
       $('screen').querySelector('.app-icon').addEventListener('click', () => { if (!this.busy && SN.Game.state === 'GAMEPLAY' && !S.run.position) this.openWindow('about'); });
       this.renderTitle();
       document.querySelector('#hud-capital .coin').style.backgroundImage = `url(${SN.Sprites.url('coin0', 1)})`;
+      document.querySelector('#hud-capital .drop').style.backgroundImage = `url(${SN.Sprites.url('drop', 1)})`;
+      for (const [id, name] of [['mt-heat', 'eye'], ['mt-stress', 'head']]) $(id).querySelector('.ico').style.backgroundImage = `url(${SN.Sprites.url(name, 1)})`;
       // Iconos de los botones de navegación
       for (const [cls, name] of [['ico-up', 'wrench'], ['ico-news', 'news'], ['ico-shop', 'cart']]) { const el = document.querySelector('.' + cls); if (el) el.style.backgroundImage = `url(${SN.Sprites.url(name, 1)})`; }
       SN.Chart.init($('chart'));
@@ -95,6 +98,11 @@
       $('events').addEventListener('click', () => this.openWindow('news', { focus: this.eventsNews || null }));
       $('btn-skip-turn').addEventListener('click', () => this.skip());
       $('btn-pay').addEventListener('click', () => { if (!this.busy && this.allowed('pay')) SN.Game.payDebt(); });
+      $('btn-soil').addEventListener('click', () => this.soil());
+      // Tu dinero y la sospecha llevan a La Lavandería; el estrés dice cómo se quita
+      $('hud-capital').addEventListener('click', () => { if (this.dual) this.openLaundry(); });
+      $('mt-heat').addEventListener('click', () => this.openLaundry('apanos'));
+      $('mt-stress').addEventListener('click', () => { if (!this.busy && this.allowed('window')) this.openWindow('shop', { cat: 'casa' }); });
       $('btn-sound').addEventListener('click', () => this.toggleSound());
       $('btn-settings').addEventListener('click', () => { if (this.allowed('settings')) this.openWindow('settings'); });
       $('btn-fast').addEventListener('click', (e) => { e.stopPropagation(); this.fast(); });
@@ -148,7 +156,7 @@
         Digit1: lev(0), Digit2: lev(1), Digit3: lev(2), Digit4: lev(3),
         Tab: () => this.cycleMarket(e.shiftKey ? -1 : 1), KeyQ: () => this.cycleMarket(-1), KeyE: () => this.cycleMarket(1),
         KeyX: () => this.toggleTab(),
-        KeyP: () => this.skip(),
+        KeyP: () => this.skip(), KeyR: () => this.soil(),
         KeyN: () => this.openWindow('news'), KeyT: () => this.openWindow('shop'),
       };
       if (map[e.code]) { e.preventDefault(); map[e.code](); }
@@ -184,12 +192,17 @@
       E.on('shop:seen', () => this.renderNav());
       E.on('shop:new', (d) => this.onShopNew(d));
       E.on('offer:prompt', (d) => this.onOfferPrompt(d));
-      // Academia: tus negocios pagan cada mañana; lo comprado cambia los números rojos
-      E.on('academy:income', ({ amount }) => {
-        const p = this.posIn($('hud-capital'));
-        SN.FX.float(T('+{v} negocios', { v: U.money(amount) }), p.x + p.w / 2, p.y + p.h + 6, 'gain small');
-        SN.Audio.sfx('coin');
+      // Dinero limpio: cuenta hacia arriba (o hacia abajo) en su línea; lo que lava cada turno la lavadora, flotando
+      E.on('clean:changed', (d) => this.onClean(d));
+      E.on('laundry:washed', ({ clean }) => {
+        if (SN.Desktop.open) return;
+        const p = this.posIn($('clean'));
+        SN.FX.float(T('+{v} limpio', { v: U.money(clean) }), p.x + 30, p.y + p.h + 8, 'clean small');
+        SN.Audio.sfx('bubble');
       });
+      E.on('life:changed', () => this.renderMeters());
+      E.on('heat:level', ({ level }) => { this.heatUp = level; });
+      E.on('home:bought', () => this.renderMeters());
       E.on('academy:bought', () => { this.renderNav(); this.renderHUD(); });
       E.on('academy:open', () => this.renderNav());
       E.on('cipher:found', (d) => this.onCipher(d));
@@ -210,6 +223,7 @@
       this.renderEvents();
       this.renderForm();
       this.renderNav();
+      this.renderMeters();
       this.fitTrade();
     },
 
@@ -226,24 +240,35 @@
 
     // La meta de arriba: la deuda activa (amarilla), el objeto clave que toca comprar (cian) o la meta (verde)
     renderHUD() {
-      const run = S.run;
+      const run = S.run, dual = this.dual;
+      $('hud-capital').classList.toggle('dual', dual);
       if (this.cap.t >= 1) this.setCapitalText(run.capital);
+      if (this.cln.t >= 1) this.setCleanText(run.clean);
       const goal = SN.Unlocks.currentGoal();
       const fill = $('goal-fill');
       if (goal) {
         $('goal-title').textContent = goal.type === 'debt' ? T('Deuda: {x}', { x: goal.label }) : goal.type === 'item' ? T('Oferta: {x}', { x: goal.label }) : T('Meta');
-        fill.style.width = (U.clamp(run.capital / goal.amount, 0, 1) * 100).toFixed(1) + '%';
+        // Con dos dineros, lo limpio (lo que de verdad paga) va relleno y lo sucio, a rayas, detrás.
+        // La meta final es de patrimonio: tus dineros, tus empresas y tu casa.
+        const E = SN.Economy, isGoal = goal.type === 'goal';
+        const k = U.clamp((isGoal ? E.worth() : dual ? run.clean : run.capital) / goal.amount, 0, 1);
+        fill.style.width = (k * 100).toFixed(1) + '%';
+        $('goal-dirty').style.left = (k * 100).toFixed(1) + '%';
+        $('goal-dirty').style.width = (dual && goal.type === 'debt' ? U.clamp((E.total() - run.clean) / goal.amount, 0, 1 - k) * 100 : 0).toFixed(1) + '%';
+        fill.classList.toggle('clean', dual && goal.type === 'debt');
+        if (isGoal && dual) $('goal-title').textContent = T('Meta: patrimonio');
         fill.classList.toggle('debt', goal.type === 'debt');
         fill.classList.toggle('item', goal.type === 'item');
         // A la derecha, solo lo que debes (o la meta): tu dinero ya sale a la izquierda, en grande.
         // La oferta no pide dinero: se enseña lo que dejará a deber.
         const amt = goal.amount >= 100000 ? U.short(goal.amount) : U.money(goal.amount);
         $('goal-text').textContent = goal.type === 'item' ? T('Hoy $0 · debes {v}', { v: U.short(goal.amount) }) : amt;
-        if (goal.type === 'item') fill.style.width = '100%';
+        if (goal.type === 'item') { fill.style.width = '100%'; $('goal-dirty').style.width = '0'; }
       } else {
+        $('goal-dirty').style.width = '0';
         $('goal-title').textContent = T('Sin límites');
         fill.style.width = '100%';
-        fill.classList.remove('debt', 'item');
+        fill.classList.remove('debt', 'item', 'clean');
         $('goal-text').textContent = '';
       }
       $('hud-goal').title = goal && goal.type === 'item' ? T('Siguiente paso: la oferta de {x} (hoy $0; después debes {v})', { x: goal.item.name, v: U.money(goal.amount) }) : goal && goal.type === 'debt' ? T('Debes {v} por {x}', { v: U.money(goal.amount), x: goal.label }) : '';
@@ -287,12 +312,66 @@
       el.classList.remove('small');
       // Si la cifra no cabe en su casilla, se abrevia ($119,902 -> $120K); la exacta, al pasar el ratón
       const room = el.parentElement.clientWidth - 18;
-      if (room > 0 && el.scrollWidth > room) {
+      if (this.dual) { if (v >= 1e7) el.textContent = U.short(v); } else if (room > 0 && el.scrollWidth > room) {
         el.textContent = U.short(v);
         if (el.scrollWidth > room) el.classList.add('small');
       }
       el.title = txt;
       this.cap.shown = v;
+    },
+    setCleanText(v) {
+      const el = $('clean');
+      el.textContent = v >= 1e7 ? U.short(v) : U.money(v);
+      el.title = U.money(v);
+      this.cln.shown = v;
+    },
+    onClean(d) {
+      const c = this.cln;
+      c.from = c.shown; c.to = d.to; c.t = 0;
+      const el = $('clean');
+      el.classList.remove('bump', 'shrink'); void el.offsetWidth;
+      el.classList.add(d.delta >= 0 ? 'bump' : 'shrink');
+      this.renderHUD();
+      if (!S.run.position) this.renderForm();
+    },
+    // Dos dineros en pantalla: desde que el encapuchado lo cuenta (js/systems/narrative.js, dirtyScene)
+    get dual() { return !!(S.run && S.run.flags.dirtyIntro); },
+
+    // SOSPECHA (ojo) y ESTRÉS (cabeza): dos barras en la barra lateral
+    renderMeters() {
+      const run = S.run, box = $('meters');
+      if (!run) return;
+      box.classList.toggle('hidden', !this.dual);
+      if (!this.dual) return;
+      const L = SN.Life, h = L.heatLevel(), s = L.stressLevel();
+      const heat = $('mt-heat'), st = $('mt-stress');
+      heat.className = 'mt h' + Math.min(3, h);
+      heat.querySelector('b').style.width = run.heat + '%';
+      heat.title = T('Sospecha: {n} de 100 · {x}. Baja sola; si esperas un turno, más.', { n: Math.round(run.heat), x: D.heat.names[h] });
+      st.className = 'mt s' + s;
+      st.querySelector('b').style.width = run.stress + '%';
+      st.title = T('Estrés: {n} de 100 · {x}. Baja si descansas, pagas o mejoras tu casa.', { n: Math.round(run.stress), x: D.stress.names[s] });
+      document.body.classList.toggle('stressed', s >= 3);
+    },
+    openLaundry(tab) {
+      if (this.busy || !this.dual || !this.allowed('window') || (S.run && S.run.position)) { SN.Audio.sfx('error'); return; }
+      SN.Desktop.minimize('laundry', { tab });
+    },
+    // Meter dinero limpio en FUTURO.exe cuando ya no te queda sucio para apostar
+    soilAmount() {
+      const run = S.run, min = D.sim.minInvestment;
+      if (!this.dual || run.capital >= Math.max(min, 0.05 * run.clean) || run.clean < min) return 0;
+      return Math.max(min, Math.round(run.clean * 0.25));
+    },
+    soil() {
+      const v = this.canEditForm('amount') ? Math.min(S.run.clean, this.soilAmount()) : 0;
+      if (!v) return;
+      SN.Economy.soil(v);
+      SN.Audio.sfx('mud');
+      const p = this.posIn($('bet-box'));
+      SN.FX.burst(p.x + p.w / 2, p.y + 20, { n: 16, colors: [P.orangeDD, P.yellowD, P.coalL], speed: 60 });
+      SN.Save.saveRun();
+      this.renderForm();
     },
 
     onCapital(d) {
@@ -346,7 +425,7 @@
         const m = S.run.markets[def.id];
         const card = U.el('div', 'mcard' + (def.black ? ' black' : ''));
         card.dataset.id = def.id;
-        card.title = T('{name}: {desc} · Tope por apuesta: ±{v}', { name: def.name, desc: def.desc, v: U.money(def.cap) });
+        card.title = T('{name}: {desc} · Tope por apuesta: ±{v}', { name: def.name, desc: def.desc, v: U.money(SN.Trading.cap(def.id)) });
         const ico = SN.Sprites.node(def.icon, 1);
         ico.className = 'ico';
         card.appendChild(ico);
@@ -393,8 +472,9 @@
       app.classList.toggle('black', !!def.black);
       const price = SN.Chart.anim && SN.Chart.market === def.id ? SN.Chart.livePrice : SN.Market.state(def.id).price;
       const head = $('mkt-head');
-      head.title = T('{name} · {tag} · Tope por apuesta: ±{v}', { name: def.name, tag: def.tag, v: U.money(def.cap) });
-      head.innerHTML = `<div class="ico-box"></div><span class="nm">${def.short}${def.black ? `<em class="blk">${T('· NEGRO')}</em>` : ''}<em class="cap">±${U.short(def.cap)}</em></span><span class="px-price">${fmt(price)}</span>`;
+      const cap = SN.Trading.cap(def.id);
+      head.title = T('{name} · {tag} · Tope por apuesta: ±{v}', { name: def.name, tag: def.tag, v: U.money(cap) });
+      head.innerHTML = `<div class="ico-box"></div><span class="nm">${def.short}${def.black ? `<em class="blk">${T('· NEGRO')}</em>` : ''}<em class="cap${cap > def.cap ? ' own' : ''}">±${U.short(cap)}</em></span><span class="px-price">${fmt(price)}</span>`;
       const box = head.querySelector('.ico-box');
       box.appendChild(SN.Sprites.node(def.icon, 1));
       // La calavera del mercado negro: tres golpes y habla
@@ -481,6 +561,10 @@
       const risk = $('risk');
       risk.className = 'r' + lvl;
       [...risk.children].forEach((i, n) => i.classList.toggle('on', n < lvl));
+      // Sin sucio para apostar pero con limpio: el botón de ensuciar tapa los porcentajes
+      const soil = this.soilAmount(), sb = $('btn-soil');
+      sb.classList.toggle('hidden', !soil);
+      if (soil) sb.querySelector('span').textContent = T('Ensuciar {v}', { v: U.short(soil) });
       const v = SN.Trading.validate();
       $('btn-buy').disabled = !v.ok || this.busy || !this.allowed('buy');
       $('btn-sell').disabled = !v.ok || this.busy || !this.allowed('sell');
@@ -837,6 +921,17 @@
       this.renderAll();
     },
 
+    // La sospecha ha subido de nivel: se avisa una vez, cuando ya se ha visto el resultado (casino, lavandería, turno)
+    heatNotice() {
+      const lv = this.heatUp;
+      this.heatUp = 0;
+      if (!lv || !S.run || SN.Life.heatLevel() < lv || lv >= 4) return;
+      const txt = [null, T('<b>Te vigilan.</b> Una patrulla pasa por tu calle.'), T('<b>Te siguen.</b> El casino te retira la ficha grande.'), T('<b>Van a por ti.</b> Tus empresas, a media máquina.')][lv];
+      SN.Audio.sfx('notifyBad');
+      SN.Desktop.toast('', txt, { icon: 'eye', kbd: 'D', onClick: () => this.openLaundry('apanos') });
+      SN.Desk.windowEvent('ambulancia');
+    },
+
     // Consejos de una sola vez, justo cuando hacen falta (nunca durante el tutorial)
     tip(id, text) {
       const prof = S.profile;
@@ -886,11 +981,18 @@
     },
 
     // ---------- Tarjetas y sellos ----------
+    // Un texto que sube y se va, sobre la habitación (coordenadas del escenario de 640x360)
+    roomFloat(text, x, y, cls = '') {
+      const el = U.el('div', 'room-float ' + cls, text);
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+      $('stage-top').appendChild(el);
+      SN.after(1.5, () => el.remove());
+    },
     card(html, cls, time = 1.4) {
       return new Promise((resolve) => {
         const el = U.el('div', cls, html);
         SN.KW.apply(el);
-        $('layer-top').appendChild(el);
+        $(this.spotEl ? 'layer-dialog' : 'layer-top').appendChild(el); // (con un foco encendido, por encima de él)
         let done = false;
         const finish = () => {
           if (done) return;
@@ -952,6 +1054,11 @@
         c.t = Math.min(1, c.t + dt / 0.7);
         this.setCapitalText(U.lerp(c.from, c.to, U.ease.outCubic(c.t)));
         if (c.t >= 1) this.setCapitalText(c.to);
+      }
+      const n = this.cln;
+      if (n.t < 1) {
+        n.t = Math.min(1, n.t + dt / 0.7);
+        this.setCleanText(U.lerp(n.from, n.to, n.t >= 1 ? 1 : U.ease.outCubic(n.t)));
       }
       // Marcador en vivo: sigue al precio que se ve, también dentro de una vela
       const pos = S.run && S.run.position;

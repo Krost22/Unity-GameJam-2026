@@ -210,12 +210,14 @@
       return { move, sd, z: move / sd, n };
     },
 
-    // Lo que ve el jugador: la previsión con el error de lectura de su nivel de ANÁLISIS.
+    // Lo que ve el jugador: la previsión con el error de lectura de su nivel de ANÁLISIS. Una empresa en el
+    // sector lo reduce; el mercado de la información privilegiada de hoy se lee sin error.
     // power 0 = sin pista clara, 1-3 = fuerza de la señal. dir: 1 sube, -1 baja, 0 ni idea.
     hint(id) {
       const f = this.forecast(id);
       const cfg = D.sim.hint;
-      const noise = cfg.noise[SN.Upgrades.level('analisis')] * (this.state(id).hintNoise || 0);
+      const err = SN.Academy.insider() === id ? 0 : cfg.noise[SN.Upgrades.level('analisis')] * SN.Laundry.hintMul(id);
+      const noise = err * (this.state(id).hintNoise || 0);
       const z = f.z + noise;
       const a = Math.abs(z);
       const power = a < cfg.powers[0] ? 0 : a < cfg.powers[1] ? 1 : a < cfg.powers[2] ? 2 : 3;

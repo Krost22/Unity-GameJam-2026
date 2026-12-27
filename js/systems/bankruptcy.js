@@ -6,6 +6,7 @@
 //    más). Uno por meta.
 // 2) SIN RESCATE: pierdes de verdad y vuelves al inicio de la meta en la que ibas, con los fondos que
 //    tenías al empezarla (punto de control de SN.State). Nunca se pierde toda la partida.
+//    Es lo mismo que pasa con el final del COLAPSO (la tercera redada): ahí no hay rescate que valga.
 (function (SN) {
   'use strict';
   const S = SN.State, D = SN.Data, U = SN.Util, T = SN.T;
@@ -18,7 +19,7 @@
 
     shouldTrigger() {
       const run = S.run;
-      return !!run && !run.position && run.capital + run.committed + SN.Debt.pendingBonus() < D.sim.bankruptcyThreshold;
+      return !!run && !run.position && SN.Economy.total() + SN.Debt.pendingBonus() < D.sim.bankruptcyThreshold;
     },
 
     // Sin fondos para seguir apostando: aviso corto y directo a la vida extra
@@ -44,7 +45,7 @@
       const b = b0.replace('{amount}', U.money(S.run.debt ? S.run.debt.amount : D.sim.startDebt));
       SN.Audio.sfx('notifyBad');
       SN.FX.shake(4, 0.6);
-      const last = S.run.rescue === 'ready' ? D.story.rescue.embargo : `${c}: ${U.money(S.run.capital)}`;
+      const last = S.run.rescue === 'ready' ? D.story.rescue.embargo : `${c}: ${U.money(SN.Economy.total())}`;
       await SN.UI.card(`<div class="overlay-panel"><div class="t1">${a}</div><div class="t2">${b}</div><div class="t2">${last}</div></div>`, 'daycard embargo', 2.6);
       await SN.wait(0.4);
       return this.lose(early ? 'hopeless' : 'deadline');
@@ -106,9 +107,17 @@
       return new Promise((resolve) => { this.resolve = resolve; });
     },
 
+    // El colapso: detenido en la tercera redada (js/systems/finale.js ya ha contado la escena)
+    collapse() {
+      SN.Game.setState('BANKRUPTCY');
+      SN.Windows.close(true);
+      SN.UI.clearSpot();
+      return this.finalLoss({ title: D.finale.c.title, message: D.finale.c.message });
+    },
+
     // Sin rescate: vuelves al inicio de la meta con lo que tenías entonces
-    async finalLoss() {
-      const run = S.run, cp = run.checkpoint, st = D.story.finalLoss;
+    async finalLoss(txt) {
+      const run = S.run, cp = run.checkpoint, st = Object.assign({}, D.story.finalLoss, txt);
       SN.Audio.setMood('silent');
       SN.Audio.sfx('liquidation');
       SN.Audio.sfx('broke', { at: 0.7 }); // y una caja de música rota

@@ -23,7 +23,7 @@
       }
       SN.Market.spawnEvents();
       SN.Market.rollHints();
-      SN.Events.emit('turn:advanced', { day: run.day, turn: run.turn, newDay });
+      SN.Events.emit('turn:advanced', { day: run.day, turn: run.turn, newDay, rested: !tradedMarketId });
       if (newDay) SN.Events.emit('day:changed', { day: run.day });
     },
   };

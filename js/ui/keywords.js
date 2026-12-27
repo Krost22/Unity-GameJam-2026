@@ -130,7 +130,7 @@
     ['brand', 'FUTURO\\.exe'],
     ['money', `(?:[+−-]\\s?)?\\$\\s?\\d(?:[\\d.,]*\\d)?\\s?[KM]?${E}|${word(Wd.money)}`],
     ['gift', word(Wd.gift)],
-    ['up', `${word(Wd.up)}|${B}[×x]\\s?\\d+${E}|${B}\\d+\\s?[×x]${E}`],
+    ['up', `${word(Wd.up)}|${B}[×x]\\s?\\d+(?:[.,]\\d+)?${E}|${B}\\d+\\s?[×x]${E}`],
     ['risk', word(Wd.risk)],
     ['act', word(Wd.act)],
     ['seven', word(Wd.seven)],

@@ -1,7 +1,8 @@
 // Escritorio del PC: FUTURO.exe se minimiza (botón _ o tecla D) y debajo está el ordenador del
 // protagonista, con sus programas: Mensajín (chat con Kevo, con LOS DESFASADOS y con Bravo Fines), Notas, Papelera,
 // Símbolos (la tabla del idioma secreto, al descifrar el primero) y NULL.EXE (lo entregan LOS DESFASADOS por partes;
-// completo, es el final B: js/systems/finale.js, que también usa aquí su terminal).
+// completo, es el final B: js/systems/finale.js, que también usa aquí su terminal). Con el dinero sucio llegan dos más,
+// que viven en su propio archivo: BETPLEY, el casino (js/ui/casino.js), y La Lavandería (js/ui/laundry.js).
 // En Mensajín no se escribe de verdad: cualquier tecla pone las letras de la
 // respuesta que el protagonista tiene que dar; el jugador siente que escribe y la historia sigue su guion.
 // El clic no escribe (a propósito): la gracia es teclear.
@@ -15,13 +16,17 @@
   const ICONS = [
     { id: 'futuro', name: 'FUTURO.exe', sprite: 'appBig' },
     { id: 'chat', name: T('Mensajín'), sprite: 'icoChat' },
+    { id: 'casino', name: 'BETPLEY', sprite: 'icoCasino', dirty: true },
+    { id: 'laundry', name: T('Lavandería'), sprite: 'icoLaundry', dirty: true },
     { id: 'notes', name: T('Notas'), sprite: 'icoNotes' },
     { id: 'trash', name: T('Papelera'), sprite: 'icoTrash' },
     { id: 'symbols', name: T('Símbolos'), sprite: 'icoSymbols' },
     { id: 'null', name: 'NULL.EXE', sprite: 'icoNull' },
   ];
-  const TITLES = { notes: T('Notas.txt'), trash: T('Papelera'), symbols: T('Símbolos.txt'), null: T('NULL.EXE · LÉEME.txt'), term: 'C:\\> NULL.EXE' };
-  const TASKS = { notes: T('Notas'), trash: T('Papelera'), symbols: T('Símbolos'), null: 'NULL.EXE', term: T('Terminal') };
+  // Las apps con archivo propio: { build(w, opts), closed(), onKey(e), busy() }
+  const app = (id) => (id === 'casino' ? SN.CasinoUI : id === 'laundry' ? SN.LaundryUI : null);
+  const TITLES = { casino: `BETPLEY · ${SN.Data.casino.slogan}`, laundry: SN.Data.laundry.app, notes: T('Notas.txt'), trash: T('Papelera'), symbols: T('Símbolos.txt'), null: T('NULL.EXE · LÉEME.txt'), term: 'C:\\> NULL.EXE' };
+  const TASKS = { casino: 'BETPLEY', laundry: T('Lavandería'), notes: T('Notas'), trash: T('Papelera'), symbols: T('Símbolos'), null: 'NULL.EXE', term: T('Terminal') };
   const X = () => SN.Data.cipher;
   const B = () => SN.Data.academy;
   const cx = (t) => SN.Cipher.html(t, SN.UI.freshLetter);
@@ -85,7 +90,7 @@
       this.renderIcons();
       const nm = $('desktop') && $('desktop').querySelector('.dt-icon[data-app="futuro"] .nm');
       if (nm) nm.innerHTML = SN.Cipher.brand();
-      for (const id of Object.keys(this.wins)) { this.wins[id].remove(); delete this.wins[id]; }
+      for (const id of Object.keys(this.wins)) { this.wins[id].remove(); delete this.wins[id]; if (app(id)) app(id).closed(); }
       this.open = false;
       const d = $('desktop'); if (d) d.classList.add('hidden');
       const t = document.querySelector('.msg-toast'); if (t) t.remove();
@@ -97,8 +102,9 @@
       return SN.Game.state === 'GAMEPLAY' && S.run && !S.run.over && !S.run.position && !UI.busy &&
         !SN.Windows.current && !SN.Dialog.active && UI.allowed('window');
     },
-    minimize(then) {
-      if (this.open) { if (then) this.launch(then); return; }
+    // then: el programa que se abre al llegar al escritorio (con sus opciones, p. ej. la pestaña)
+    minimize(then, opts) {
+      if (this.open) { if (then) this.launch(then, opts); return; }
       if (!this.canMinimize()) { SN.Audio.sfx('error'); return; }
       this.open = true;
       // El aviso de mensaje de Kevo sobra en el escritorio: el chat ya muestra lo que no has leído
@@ -111,11 +117,13 @@
       $('app').classList.remove('restoring');
       this.animT = setTimeout(() => { $('app').classList.add('hidden'); $('app').classList.remove('minimizing'); }, 220);
       this.refresh();
-      if (then) this.launch(then);
+      if (then) this.launch(then, opts);
     },
-    restore() {
+    // force: vuelve aunque haya algo a medias (una redada no espera)
+    restore(force) {
       if (!this.open || this.noApp) return;
       if (this.termLocked()) { this.refuse(); return; }
+      if (!force && this.appBusy()) return; // (una tirada en marcha en el casino)
       this.open = false;
       SN.Audio.sfx('open');
       clearTimeout(this.animT);
@@ -125,11 +133,12 @@
       SN.UI.renderAll && SN.UI.renderAll();
     },
 
-    launch(id) {
+    launch(id, opts) {
       // NULL.EXE ya se está ejecutando: su icono te lleva a la terminal (no al LÉEME)
       if (id === 'null' && this.termLocked()) id = 'term';
       if (id === 'futuro') return this.restore();
-      if (this.wins[id]) return this.focus(id);
+      if (app(id) && !SN.UI.dual) return;
+      if (this.wins[id]) { if (app(id) && opts) app(id).show(opts); return this.focus(id); }
       const w = U.el('div', 'dt-win dt-' + id);
       const title = id === 'chat' ? C().app : TITLES[id];
       w.innerHTML = `<div class="dt-head"><span>${title}</span><button class="dt-x" title="${T('Cerrar (Esc)')}">×</button></div><div class="dt-body"></div>`;
@@ -150,11 +159,36 @@
       if (id === 'null') this.buildNull(w);
       if (id === 'term') this.renderTerm();
       this.focus(id);
+      if (app(id)) {
+        app(id).build(w, opts || {});
+        if (S.run.flags.newApps && S.run.flags.newApps[id]) { S.run.flags.newApps[id] = false; this.renderIcons(); }
+      }
+      this.refresh();
+    },
+    // ¿Hay algo en marcha que no se puede dejar a medias? (lo dice la propia app)
+    appBusy() {
+      for (const id of ['casino', 'laundry']) {
+        if (!this.wins[id] || !app(id).busy()) continue;
+        SN.Audio.sfx('error');
+        this.focus(id);
+        const w = this.wins[id];
+        w.classList.remove('nudge'); void w.offsetWidth; w.classList.add('nudge');
+        return true;
+      }
+      return false;
+    },
+    // Apps nuevas en el escritorio: icono, número rojo y aviso en el botón de minimizar
+    installApps(ids) {
+      const f = S.run.flags;
+      f.newApps = f.newApps || {};
+      for (const id of ids) f.newApps[id] = true;
+      this.renderIcons();
       this.refresh();
     },
     // Cerrar una ventana a petición del jugador (la X o Escape): la terminal de NULL.EXE no se cierra mientras corre
     userClose(id) {
       if (id === 'term' && this.termLocked()) { this.refuse(); return; }
+      if (app(id) && app(id).busy()) { this.appBusy(); return; }
       this.closeWin(id);
     },
     // ¿Se está ejecutando NULL.EXE? (la terminal del final B: js/systems/finale.js)
@@ -176,6 +210,7 @@
       if (!w) return;
       w.remove();
       delete this.wins[id];
+      if (app(id)) app(id).closed();
       SN.Audio.sfx('close');
       this.refresh();
     },
@@ -237,8 +272,9 @@
       const unread = (this.chat().unread || 0) + (this.ser().unread || 0) + (this.bravo().unread || 0);
       const badge = root.querySelector('.dt-icon[data-app="chat"] .badge');
       badge.textContent = unread; badge.classList.toggle('hidden', !unread);
+      const fresh = Object.values(S.run.flags.newApps || {}).filter(Boolean).length, all = unread + fresh;
       const mb = $('min-badge');
-      if (mb) { mb.textContent = unread; mb.classList.toggle('hidden', !unread); }
+      if (mb) { mb.textContent = all; mb.classList.toggle('hidden', !all); }
     },
 
     // ---------- Teclado ----------
@@ -254,6 +290,7 @@
       e.preventDefault();
       const top = this.topWin();
       if (e.code === 'Escape') { if (top) this.userClose(top); else this.restore(); return true; }
+      if (app(top)) { if (!app(top).onKey(e) && e.code === 'KeyD' && !e.repeat) this.restore(); return true; }
       // La terminal de NULL.EXE: cualquier tecla escribe el comando (js/systems/finale.js)
       if (top === 'term' && SN.Finale && SN.Finale.termKey(e)) return true;
       if (top === 'chat' && this.onKevo() && this.chat().phase === 'reply') {
@@ -709,6 +746,16 @@
     // ---------- Símbolos: la tabla del idioma secreto ----------
     renderIcons() {
       const root = $('desktop');
+      // Las apps del dinero sucio: desde que el encapuchado las instala
+      const dual = !!(S.run && S.run.flags.dirtyIntro), fresh = (S.run && S.run.flags.newApps) || {};
+      for (const ic of ICONS) {
+        if (!ic.dirty || !root) continue;
+        const el = root.querySelector(`.dt-icon[data-app="${ic.id}"]`);
+        el.classList.toggle('hidden', !dual);
+        el.classList.toggle('sealed', dual && S.run.wash.sealed > 0);
+        el.querySelector('.badge').textContent = '!';
+        el.querySelector('.badge').classList.toggle('hidden', !fresh[ic.id]);
+      }
       const b = root && root.querySelector('.dt-icon[data-app="symbols"]');
       if (b) b.classList.toggle('hidden', !SN.Cipher || SN.Cipher.count() === 0);
       // NULL.EXE: aparece con la primera parte; la insignia dice cuántas tienes
@@ -721,6 +768,8 @@
         badge.classList.toggle('hidden', !parts);
         n.classList.toggle('ready', parts >= 3);
       }
+      // Con muchos programas, los iconos se aprietan para caber en una columna
+      if (root) root.querySelector('.dt-icons').classList.toggle('dense', [...root.querySelectorAll('.dt-icon')].filter((x) => !x.classList.contains('hidden')).length > 6);
     },
     nullParts() { return (S.run && S.run.nullParts) || 0; },
     renderSymbols() {

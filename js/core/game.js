@@ -110,9 +110,10 @@
     },
 
     // Acercar la cámara a la última vela (zoom > 0) o volver a la vista normal (zoom = 0)
-    focusOn(zoom, dur = 1) {
+    // at: otro punto de la pantalla del monitor, en vez de la vela (la bola de la ruleta, el jet...)
+    focusOn(zoom, dur = 1, at) {
       const f = this.focus;
-      if (zoom > 0) {
+      if (zoom > 0 && at) { f.x = SN.SCREEN.x + at.x; f.y = SN.SCREEN.y + at.y; f.zoom = zoom; } else if (zoom > 0) {
         const p = SN.Chart.lastCandlePos();
         // Entre la vela y el panel de operar, para no perder de vista COBRAR
         f.x = SN.SCREEN.x + U.clamp(p.x * 0.45 + 365 * 0.55, 190, 312);
@@ -170,6 +171,8 @@
       SN.Chart.update(w, dt);
       SN.Dialog.update(dt);
       SN.UI.update(dt);
+      SN.CasinoUI.update(w, dt);
+      SN.LaundryUI.update(w, dt);
       SN.Cine.update(dt);
       SN.Finale.update(dt);
       SN.FX.update(w, dt);
@@ -404,12 +407,27 @@
       }
       // Partida guardada en el final: de vuelta a la elección (el mercado TÚ y la última oferta)
       if (loaded && run.finale && run.finale.phase) { SN.Finale.resume(); return; }
+      // Una ronda del casino a medias al cerrar el juego: el pollo cobra lo que llevaba; el jet se fue sin ti
+      if (loaded) SN.Casino.recover();
       // Partida guardada justo al perder (se cerró el juego en medio): se retoma la derrota
       if (loaded && !tutorial && this.lost()) {
         SN.UI.setBusy(true);
         await SN.wait(0.6);
         await this.checkLoss();
         return;
+      }
+      // Los dos dineros, si todavía no te los habían explicado
+      if (loaded) {
+        if (run.flags.dirty && !run.flags.dirtyIntro) SN.Narrative.pending.push(() => SN.Narrative.dirtyScene());
+        if (SN.Narrative.pending.length || run.wash.raid || run.sleepy) { SN.UI.setBusy(true); await SN.wait(0.6); await this.afterTurn(null); return; }
+      }
+      // Partida nueva: el título del primer capítulo
+      if (!loaded && !greeting) {
+        SN.UI.setBusy(true);
+        await SN.wait(0.5);
+        await SN.Narrative.chapter('pleyzeta');
+        if (S.run !== run || this.state !== 'GAMEPLAY') return; // (se volvió al menú mientras tanto)
+        SN.UI.setBusy(false);
       }
       if (tutorial) await SN.Tutorial.run();
       else if (greeting) {
@@ -431,6 +449,29 @@
       if (SN.Bankruptcy.shouldTrigger()) return SN.Bankruptcy.broke();
       // Ya es imposible llegar a la deuda a tiempo: el cobrador se adelanta
       if (SN.Debt.hopeless()) return SN.Bankruptcy.embargo({ early: true });
+    },
+
+    // Después de cada ronda del casino o de cada apaño (no gastan turno): la redada si la sospecha llegó a 100, el
+    // sueño si no puedes más y la ruina si ya no queda nada. Antes se vuelve a FUTURO.exe.
+    async afterWash() {
+      const run = S.run;
+      if (!run || this.state !== 'GAMEPLAY' || SN.UI.busy || run.position) return;
+      if (!run.wash.raid && !run.sleepy && !this.lost()) return;
+      SN.UI.setBusy(true);
+      await SN.wait(0.5);
+      if (SN.Desktop.open) { SN.Desktop.restore(true); await SN.wait(0.35); }
+      if (run.sleepy) { await this.fallAsleep(); await this.afterTurn(null); return; }
+      if (run.wash.raid && await SN.Narrative.raidScene()) return; // (la tercera redada acaba la partida)
+      if (this.lost()) { await this.checkLoss(); return; }
+      SN.Save.saveRun();
+      SN.UI.setBusy(false);
+    },
+    // Estrés a 100: te duermes encima del teclado y el turno pasa sin ti
+    async fallAsleep() {
+      await SN.Narrative.sleepScene();
+      SN.Life.wake();
+      this.dayChanged = false;
+      SN.Trading.skipTurn();
     },
 
     // ---------- Turnos ----------
@@ -497,6 +538,7 @@
         UI.onContinue = null;
       } else await SN.wait(0.15);
       UI.endTrade();
+      if (run.sleepy) { const was = this.dayChanged; await this.fallAsleep(); this.dayChanged = this.dayChanged || was; }
       if (this.lost()) { await this.checkLoss(); return; }
       if (this.dayChanged) {
         this.dayChanged = false;
@@ -509,6 +551,9 @@
         const luck = SN.Luck.today();
         if (luck) await UI.luckyCard(luck);
       }
+      // Lo que ha traído la noche: el sorteo de El Flaco y el cuadro que subastabas
+      await SN.Narrative.morningScene();
+      if (run.wash.raid && await SN.Narrative.raidScene()) return;
       await SN.Narrative.afterTurn();
       await this.advanceSteps();
       if (!SN.Tutorial.active) SN.ShopWatch.afterTurn();
@@ -526,6 +571,7 @@
       SN.Save.saveRun();
       UI.setBusy(false);
       SN.Events.emit('turn:ready');
+      UI.heatNotice();
     },
 
     async payDebt() {
@@ -563,6 +609,35 @@
       return true;
     },
 
+    // Mudarse (con dinero limpio): todo a negro un momento, ruido de cajas y, al volver, la habitación es otra
+    async buyHome() {
+      if (SN.UI.busy || !SN.Life.canBuyHome().ok) return false;
+      SN.UI.setBusy(true);
+      SN.Windows.close(true);
+      const fade = $('fade'), next = SN.Life.nextHome();
+      fade.style.transition = 'opacity .3s steps(4)';
+      fade.style.opacity = '1';
+      SN.Audio.sfx('pay');
+      await SN.wait(0.5);
+      SN.Life.buyHome();
+      SN.Desk.dirty();
+      this.camTo({ x: 150, y: 150, zoom: 1.7 }, 0.01);
+      for (const s of [0.3, 0.22, 0.34]) { SN.Audio.sfx('thud'); await SN.wait(s); }
+      SN.Audio.sfx('unlock');
+      this.slowTo(0.35, 0);
+      fade.style.transition = 'opacity .5s steps(6)';
+      fade.style.opacity = '0';
+      this.camTo({ x: 320, y: 180, zoom: 1 }, 2.2);
+      await SN.wait(1.1);
+      this.slowTo(1, 0.6);
+      SN.FX.confetti(60);
+      SN.Hands.celebrate(true);
+      await SN.UI.stamp(next.name.toLocaleUpperCase(SN.I18n.lang), 'gold', SN.T('−{n} estrés cada mañana', { n: next.calm }), 1.9);
+      SN.Save.saveRun();
+      SN.UI.setBusy(false);
+      return true;
+    },
+
     // ?debug: atajos para probar (F6 descubre un símbolo, F7 salta al siguiente día de la suerte,
     // F8 bancarrota, F9 +$1,000, F10 día siguiente, F11 salta al final)
     debugFinale() {
@@ -581,6 +656,8 @@
       const cs = SN.Desktop.ser(), s8 = D.cipher.messages.findIndex((m) => m.id === 's8');
       if (cs.i < s8) cs.i = s8;
       run.nullParts = 2;
+      run.flags.dirty = true; run.flags.dirtyIntro = true;
+      SN.Laundry.gift('negocios');
       run.capital = D.chain[goal].amount;
       SN.UI.setBusy(true);
       this.afterTurn(null);
@@ -598,8 +675,8 @@
           SN.UI.setBusy(true);
           this.afterTurn(null);
         }
-        if (e.code === 'F8') { e.preventDefault(); SN.Economy.spend(S.run.capital, 'debug'); SN.UI.setBusy(true); this.afterTurn(null); }
-        if (e.code === 'F9') { e.preventDefault(); SN.Economy.add(1000, 'debug'); }
+        if (e.code === 'F8') { e.preventDefault(); SN.Economy.wipe('debug'); SN.UI.setBusy(true); this.afterTurn(null); }
+        if (e.code === 'F9') { e.preventDefault(); SN.Economy.add(1000, 'debug'); if (SN.Economy.dual) SN.Economy.addClean(1000, 'debug'); }
         if (e.code === 'F10') { e.preventDefault(); for (let i = 0; i < 3; i++) SN.Trading.skipTurn(); SN.UI.setBusy(true); this.afterTurn(null); }
       });
     },

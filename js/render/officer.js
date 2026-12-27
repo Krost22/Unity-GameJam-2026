@@ -118,6 +118,7 @@
 
   // Lo que no está en las capas de la habitación: el reloj (va en tu muñeca) y la lista del embargo
   const WATCH = () => Px.fromRows(['.YYYYYYY.', 'YyyWWWyyY', 'YyyWkWyyY', 'YyyWWWyyY', '.YYYYYYY.'], { Y: P.yellowD, y: P.yellow, W: P.creamL, k: P.coalD });
+  const BILL = () => Px.fromRows(['ggggggggg', 'gGGllGGGg', 'gGlGGlGGg', 'gGGllGGGg', 'ggggggggg'], { g: P.greenDD, G: P.green, l: P.greenL });
   function drawList(g, x, y) {
     R(g, x, y, 10, 13, P.creamDD); R(g, x + 1, y, 9, 12, P.creamL);
     R(g, x + 2, y + 2, 7, 1, P.coralD);
@@ -172,6 +173,9 @@
       Object.assign(this, { on: false, x: -40, dir: 1, walking: false, rise: 0, box: false, dip: 0, loot: [], taken: [], near: [],
         reach: null, held: null, carry: null, drag: null, grip: false, point: false, prop: null, talk: false });
     },
+
+    // Fajos de billetes para llenar la caja (la redada de la segunda mitad: js/systems/narrative.js)
+    cash(n = 8) { const img = BILL(); return Array.from({ length: n }, () => ({ img, w: 9, h: 5 })); },
 
     // ---------- Lo que sabe hacer (cada cosa devuelve una promesa que se cumple al acabar) ----------
     walkTo(x, speed = 80) {

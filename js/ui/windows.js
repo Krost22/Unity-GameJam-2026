@@ -84,16 +84,20 @@
   // ---------- La Academia de Bravo Fines: árbol de habilidades (js/data/academy.js) ----------
   // Encabezado con Bravo, navegación por ramas, las tres ramas con sus nodos unidos por líneas, el detalle
   // del nodo elegido y, abajo, el progreso. Todo sale de SN.Academy: aquí solo se pinta.
-  const AC_NAV = [['arbol', T('Árbol'), 'estrella'], ['negocios', T('Negocios'), 'tienda'], ['trading', T('Trading'), 'grafica'], ['contactos', T('Contactos'), 'contacto']];
-  const AC_BRANCH = { negocios: ['tienda', T('Dinero cada día')], trading: ['grafica', T('Mejora tus apuestas')], contactos: ['contacto', T('Ayudas y amigos')] };
+  const AC_NAV = [['arbol', T('Árbol'), 'estrella'], ['trading', T('Trading'), 'grafica'], ['contactos', T('Contactos'), 'contacto'], ['casino', T('Casino'), 'ficha']];
+  const AC_BRANCH = { trading: ['grafica', T('Mejora tus apuestas')], contactos: ['contacto', T('Ayudas y amigos')], casino: ['ficha', T('Tratos con BETPLEY')] };
   const cap1 = (t) => t.charAt(0) + t.slice(1).toLowerCase();
-  // El efecto de un nodo, en palabras (sale de sus datos: income, bonus, halve, offer)
+  // El efecto de un nodo, en palabras (sale de sus datos: js/data/academy.js)
   function acEffect(n) {
-    if (n.soon) return T('Próximamente');
-    if (n.income) return T('+{v} al día', { v: U.money(n.income) });
     if (n.bonus) return T('+{n}% en cada ganancia', { n: Math.round(n.bonus * 100) });
     if (n.halve) return T('1ª pérdida del día, a la mitad');
+    if (n.insider) return T('Un mercado al día, con la PISTA exacta');
     if (n.offer) return T('Ofertas: −{n}% de deuda', { n: Math.round((1 - n.offer) * 100) });
+    if (n.id === 'contable') return T('Contable: se queda el {n}%', { n: Math.round(D.laundry.contable.better * 100) });
+    if (n.id === 'abogado') return T('Redadas: se llevan el {n}%', { n: Math.round(D.heat.raid.lawyer * 100) });
+    if (n.cashback) return T('Casino: vuelve el {n}% de lo perdido', { n: Math.round(n.cashback * 100) });
+    if (n.quiet) return T('Casino: −{n}% de sospecha', { n: Math.round((1 - n.quiet) * 100) });
+    if (n.amulet) return T('1ª ficha perdida del día, de vuelta');
     return '';
   }
   // Icono de pixel art grande (los sprites de 12x12, al doble o al triple)
@@ -102,19 +106,18 @@
   function buildAcademy(body) {
     const A = SN.Academy, data = D.academy, run = S.run;
     const view = W.acView || 'arbol';
-    const all = A.nodes(), real = all.filter((n) => !n.soon);
-    if (!W.acSel || !A.node(W.acSel)) W.acSel = (all.find((n) => A.canBuy(n.id).ok) || all.find((n) => !A.has(n.id) && !n.soon) || all[0]).id;
+    const all = A.nodes(), later = (n) => n.dirty && !SN.Economy.dual; // (lo que llega con los dos dineros)
+    if (!W.acSel || !A.node(W.acSel)) W.acSel = (all.find((n) => A.canBuy(n.id).ok) || all.find((n) => !A.has(n.id)) || all[0]).id;
     const box = U.el('div', 'ac');
 
-    // Encabezado: Bravo, sus negocios y tu dinero
+    // Encabezado: Bravo y tu dinero (Bravo cobra en sucio: no pregunta)
     const head = U.el('div', 'ac-top');
     const ava = U.el('i', 'ac-ava');
     ava.appendChild(SN.Chars.bravoFace());
     head.appendChild(ava);
     head.insertAdjacentHTML('beforeend', `<div class="ac-ttl"><b>${T('Academia de Bravo Fines')}</b><span>${T('"El dinero no se gana. Se manifiesta."')}</span></div>
-      <div class="ac-inc"><span>${T('Negocios')}</span><b>${T('+{v}/día', { v: U.money(A.income()) })}</b></div>
-      <div class="ac-cash"><i></i><div><span>${T('Tu dinero')}</span><b>${U.money(run.capital)}</b></div></div>`);
-    head.querySelector('.ac-cash i').appendChild(big('estrella', 1));
+      <div class="ac-cash"><i></i><div><span>${SN.Economy.dual ? T('Sucio') : T('Tu dinero')}</span><b>${U.money(run.capital)}</b></div></div>`);
+    head.querySelector('.ac-cash i').appendChild(big(SN.Economy.dual ? 'coin0' : 'estrella', 1));
     box.appendChild(head);
 
     // Navegación lateral: todo el árbol o una rama
@@ -143,13 +146,13 @@
       br.nodes.forEach((n, i) => {
         if (i) row.appendChild(U.el('i', 'ac-ln' + (A.has(br.nodes[i - 1].id) ? ' on' : '')));
         const can = A.canBuy(n.id), own = A.has(n.id);
-        const st = own ? 'own' : n.soon ? 'soon' : can.ok ? 'can' : 'locked';
+        const st = own ? 'own' : later(n) ? 'soon' : can.ok ? 'can' : 'locked';
         const el = U.el('button', `ac-n ${st}${W.acSel === n.id ? ' sel' : ''}${W.acBump === n.id ? ' bump' : ''}${W.acDone === n.id ? ' done' : ''}`);
         el.dataset.node = n.id;
         el.title = n.name;
         el.appendChild(big(n.icon, 2));
         if (st === 'soon' || (st === 'locked' && can.locked)) { const l = SN.Sprites.node('lock', 1); l.className = 'ac-lock'; el.appendChild(l); }
-        el.insertAdjacentHTML('beforeend', `<em>${n.soon ? '···' : own ? '1/1' : '0/1'}</em>`);
+        el.insertAdjacentHTML('beforeend', `<span>${n.short}</span><em>${own ? '✓' : later(n) ? '···' : U.short(n.cost)}</em>`);
         el.addEventListener('click', (e) => { e.stopPropagation(); W.acSel = n.id; W.acBump = n.id; SN.Audio.sfx('select'); W.refresh(); });
         row.appendChild(el);
       });
@@ -160,7 +163,7 @@
       const br = data.branches.find((b) => b.id === view);
       const list = U.el('div', 'ac-list');
       for (const n of br.nodes) {
-        const p = U.el('p', A.has(n.id) ? 'own' : n.soon ? 'soon' : '', `<b>${n.name}</b> · ${acEffect(n)}${n.soon ? '' : ` · ${A.has(n.id) ? T('Tuyo') : U.money(n.cost)}`}`);
+        const p = U.el('p', A.has(n.id) ? 'own' : later(n) ? 'soon' : '', `<b>${n.name}</b> · ${acEffect(n)} · ${A.has(n.id) ? T('Tuyo') : U.money(n.cost)}`);
         p.addEventListener('click', (e) => { e.stopPropagation(); W.acSel = n.id; W.acBump = n.id; SN.Audio.sfx('select'); W.refresh(); });
         list.appendChild(p);
       }
@@ -172,13 +175,12 @@
     const n = A.node(W.acSel), can = A.canBuy(n.id), own = A.has(n.id);
     const det = U.el('div', 'ac-dt' + (W.acBump === n.id ? ' bump' : ''));
     det.innerHTML = `<div class="ac-dh">${T('Detalle')}</div><div class="ac-dico"></div><b class="ac-dn">${n.name}</b>
-      <span class="ac-dl">${n.soon ? T('Próximamente') : T('Nv. {a} / {b}', { a: own ? 1 : 0, b: 1 })}</span><p class="ac-dd">${n.desc}</p>
-      ${own ? `<div class="ac-de"><span>${T('Efecto actual:')}</span><b>${acEffect(n)}</b></div>` : n.soon ? '' : `<div class="ac-de nx"><span>${T('Efecto actual: <i>ninguno</i>')}</span><span>${T('Al comprarlo:')}</span><b>${acEffect(n)}</b></div>`}`;
-    det.querySelector('.ac-dico').appendChild(big(n.soon ? 'lock' : n.icon, 2));
-    if (!own && !n.soon) {
+      <div class="ac-de${own ? '' : ' nx'}"><b>${acEffect(n)}</b></div><p class="ac-dd">${n.desc}</p>`;
+    det.querySelector('.ac-dico').appendChild(big(n.icon, 2));
+    if (!own) {
       const b = U.el('button', 'btn btn-yellow ac-buy', T('Comprar {v}', { v: U.money(n.cost) }));
       b.disabled = !can.ok;
-      if (!can.ok && can.reason) { b.title = can.reason; det.insertAdjacentHTML('beforeend', `<div class="ac-why">${cap1(can.reason)}</div>`); }
+      if (!can.ok && can.reason) { b.title = can.reason; det.insertAdjacentHTML('beforeend', `<div class="ac-why">${later(n) ? T('Con el 3º regalo') : cap1(can.reason)}</div>`); }
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!A.buy(n.id)) { SN.Audio.sfx('error'); return; }
@@ -192,19 +194,19 @@
         W.refresh();
       });
       det.appendChild(b);
-    } else det.insertAdjacentHTML('beforeend', `<div class="ac-why${own ? ' ok' : ''}">${own ? T('Ya es tuyo.') : T('Llegará en una versión futura.')}</div>`);
+    } else det.insertAdjacentHTML('beforeend', `<div class="ac-why ok">${T('Ya es tuyo.')}</div>`);
     box.appendChild(det);
 
-    // Abajo: el progreso de la Academia y lo siguiente que llegará a esa rama
-    const done = real.filter((x) => A.has(x.id)).length;
-    const pct = Math.round(done / Math.max(1, real.length) * 100);
+    // Abajo: el progreso de la Academia y lo siguiente de esa rama
+    const done = all.filter((x) => A.has(x.id)).length;
+    const pct = Math.round(done / Math.max(1, all.length) * 100);
     const br = data.branches.find((b) => b.id === (view !== 'arbol' ? view : n.branch)) || data.branches[0];
-    const next = br.nodes.find((x) => x.soon);
+    const next = br.nodes.find((x) => !A.has(x.id));
     const bar = U.el('div', 'ac-bot');
-    bar.innerHTML = `<div class="ac-prog"><i class="ac-pi"></i><div class="ac-pt"><b>${T('Progreso')}</b><div class="ac-bar"><i style="width:${pct}%"></i></div></div><em>${done} / ${real.length}</em></div>
-      <div class="ac-rew"><div class="ac-rt"><b>${T('Siguiente en {name}', { name: br.name })}</b><span>${next ? T('{name} (pronto)', { name: next.name }) : T('Rama completa')}</span></div><i class="ac-ri"></i></div>`;
+    bar.innerHTML = `<div class="ac-prog"><i class="ac-pi"></i><div class="ac-pt"><b>${T('Progreso')}</b><div class="ac-bar"><i style="width:${pct}%"></i></div></div><em>${done} / ${all.length}</em></div>
+      <div class="ac-rew"><div class="ac-rt"><b>${T('Siguiente en {name}', { name: br.name })}</b><span>${next ? next.name : T('Rama completa')}</span></div><i class="ac-ri"></i></div>`;
     bar.querySelector('.ac-pi').appendChild(big('estrella', 1));
-    bar.querySelector('.ac-ri').appendChild(big('cofre', 1));
+    bar.querySelector('.ac-ri').appendChild(big(next ? next.icon : 'estrella', 1));
     if (W.acPct != null && W.acPct !== pct) bar.querySelector('.ac-bar i').classList.add('grow');
     W.acPct = pct;
     box.appendChild(bar);
@@ -226,13 +228,14 @@
   // El evento de mercado de una noticia (si lo es)
   function eventOf(n) {
     if (!n || !n.ev || !n.market) return null;
+    if (n.def) return n.def; // (el dominó, los rivales y tus filtraciones traen el suyo)
     return (D.marketEvents[n.market] || []).find((e) => e.id === n.ev) || ((D.luck && D.luck.events) || []).find((e) => e.id === n.ev) || null;
   }
   // Qué dice la pegatina de la foto: el color del mercado y hacia dónde va
   function stickerOf(n) {
     if (!n || !n.market || n.dark || n.cipher) return null;
     const ev = eventOf(n), def = D.marketById(n.market);
-    if (!def) return null;
+    if (!def || n.sym === 'none') return null;
     let sym = n.tone === 'neg' ? 'down' : n.tone === 'pos' ? 'up' : 'vol';
     if (ev && n.kind !== 'result') sym = ev.kind === 'rumor' ? 'rumor' : ev.kind === 'vol' ? 'vol' : ev.kind === 'trend' ? (ev.trend > 0 ? 'up' : 'down') : (ev.tone === 'pos' ? 'up' : 'down');
     return { color: def.colors.main, sym };
@@ -242,7 +245,7 @@
     const ev = eventOf(n), mk = n.market ? D.marketLabel(n.market) : '';
     if (n.cipher) return { more: T('Está escrita con unas letras que nadie sabe leer. El periódico dice que es una errata.'), who: T('Nadie lo sabe.'), what: T('No se puede leer. Todavía.') };
     if (n.dark) return { more: T('Pasó justo después de tu operación. Seguro que es casualidad.'), who: mk ? T('La ciudad. Justo donde ganaste: {mk}.', { mk }) : T('La ciudad.'), what: T('Nadie sabe qué significa. Mejor no pensarlo.') };
-    if (!ev) return { more: n.more || '', who: mk || T('A nadie: es una noticia de la ciudad.'), what: mk ? (n.tone === 'neg' ? T('Ya ha pasado: el precio ha bajado.') : n.tone === 'pos' ? T('Ya ha pasado: el precio ha subido.') : T('Ya ha pasado.')) : T('Nada. No mueve ningún mercado.') };
+    if (!ev) return { more: n.more || '', who: mk || T('A nadie: es una noticia de la ciudad.'), what: n.what ? n.what : mk ? (n.tone === 'neg' ? T('Ya ha pasado: el precio ha bajado.') : n.tone === 'pos' ? T('Ya ha pasado: el precio ha subido.') : T('Ya ha pasado.')) : T('Nada. No mueve ningún mercado.') };
     if (n.kind === 'result') return { more: ev.more || '', who: mk, what: n.tone === 'neg' ? T('Ya se sabe: el precio ha bajado.') : T('Ya se sabe: el precio ha subido.') };
     const what = ev.kind === 'shock' ? (ev.tone === 'pos' ? T('Un salto hacia arriba en las próximas velas.') : T('Un golpe hacia abajo en las próximas velas.'))
       : ev.kind === 'trend' ? (ev.trend > 0 ? T('Empuja el precio hacia arriba durante un buen rato.') : T('Empuja el precio hacia abajo durante un buen rato.'))
@@ -337,7 +340,7 @@
   // objetos clave y su oferta, SN.Upgrades, SN.Luck, SN.ShopWatch): aquí solo cambia cómo se ve.
   // (los objetos clave, la historia, van antes que las mejoras)
   const SHOP_CATS = [['destacados', T('Destacados'), 'estrella'], ['clave', T('Objetos clave'), 'llave'], ['mejoras', T('Mejoras'), 'flecha'],
-    ['estilo', T('Estilo de vida'), 'taza'], ['coleccion', T('Colección'), 'gema'], ['mercados', T('Mercados'), 'grafica'],
+    ['estilo', T('Estilo de vida'), 'taza'], ['casa', T('Casa'), 'casa'], ['coleccion', T('Colección'), 'gema'], ['mercados', T('Mercados'), 'grafica'],
     ['academia', T('Academia'), 'tiburon']]; // la Academia de Bravo Fines (solo cuando se ha presentado)
   // Icono de cada producto (los de la tienda, los objetos clave y los dorados de Don Siete)
   const ITEM_ICON = { taza: 'taza', planta: 'planta', lampara: 'lampara', poster: 'poster', alfombrilla: 'alfombra', teclado: 'teclado',
@@ -347,7 +350,15 @@
   // Un producto, con lo que se ve de él y lo que pasa al comprarlo. Devuelve null si no existe.
   function shopProduct(sel) {
     if (!sel) return null;
-    const run = S.run, keep = D.sim.bankruptcyThreshold;
+    const run = S.run;
+    // La casa: las seis etapas, en orden. Solo se paga con dinero limpio (js/systems/life.js)
+    if (sel.kind === 'home') {
+      const i = D.homes.findIndex((h) => h.id === sel.id), h = D.homes[i], cur = run.home | 0, can = SN.Life.canBuyHome(), next = i === cur + 1;
+      if (!h) return null;
+      return { sel, home: i, icon: 'casa', name: h.name, desc: h.desc, price: h.cost, state: i <= cur ? 'own' : !next ? 'locked' : can.ok ? 'can' : 'poor',
+        effect: h.calm ? T('−{n} estrés cada mañana', { n: h.calm }) : '', here: i === cur,
+        note: i === cur ? T('Vives aquí') : i < cur ? '' : !next ? T('Primero: {x}', { x: D.homes[i - 1].name }) : can.ok ? '' : T('No te alcanza'), action: next ? 'home' : null };
+    }
     if (sel.kind === 'life' || sel.kind === 'gold') {
       const it = (sel.kind === 'gold' ? D.luck.golden : D.shop).find((x) => x.id === sel.id);
       if (!it) return null;
@@ -355,7 +366,7 @@
       const price = Math.round(it.price * (1 - off));
       const owned = !!run.owned[it.id];
       const today = sel.kind !== 'gold' || SN.Luck.goldenToday().includes(it.id);
-      const poor = run.capital - price < keep;
+      const poor = !SN.Economy.affords(price); // (con dos dineros, la tienda solo quiere el limpio)
       return { sel, icon: ITEM_ICON[it.id] || 'caja', name: it.name, desc: it.desc, price, old: off ? it.price : null,
         state: owned ? 'own' : !today ? 'locked' : poor ? 'poor' : 'can', note: owned ? T('En tu habitación') : !today ? T('Solo en días con 7') : poor ? T('No te alcanza') : '',
         action: owned || !today ? null : 'buy', gold: sel.kind === 'gold' };
@@ -398,10 +409,11 @@
     if (cat === 'mejoras') return D.upgrades.map((d) => ({ kind: 'up', id: d.id }));
     if (cat === 'clave') return D.keyItems.map((it) => ({ kind: 'key', id: it.id }));
     if (cat === 'estilo') return D.shop.map((it) => ({ kind: 'life', id: it.id }));
+    if (cat === 'casa') return D.homes.map((h) => ({ kind: 'home', id: h.id }));
     if (cat === 'coleccion') return D.luck.golden.map((g) => ({ kind: 'gold', id: g.id }));
     if (cat === 'mercados') return D.markets.map((m) => ({ kind: 'mkt', id: m.id }));
     // Destacados: las ofertas del día (lo que ya se puede comprar; si no hay nada, lo más barato que falta)
-    const out = [];
+    const out = SN.Economy.dual && SN.Life.canBuyHome().ok ? [{ kind: 'home', id: SN.Life.nextHome().id }] : []; // (mudarse, lo primero)
     for (const x of SN.ShopWatch.list()) {
       if (out.length >= 4) break;
       const [k, id] = x.key.split(':');
@@ -418,32 +430,34 @@
 
   function buildShop(body) {
     const run = S.run;
-    const cat = W.shopCat || 'destacados';
+    const dual = SN.Economy.dual, cat = W.shopCat && (W.shopCat !== 'casa' || dual) ? W.shopCat : 'destacados';
     const list = shopList(cat);
     const pend = SN.Unlocks.pendingItem();
     // El objeto clave por donde va la historia: el de la oferta pendiente o, si no, el siguiente que llegará
     const storyItem = pend || D.keyItems.find((it) => !run.owned[it.id]);
     // Lo elegido: en Destacados, al entrar, el objeto clave de la historia; si no, la primera tarjeta
     const inCat = (s) => s && (list.some((x) => x.kind === s.kind && x.id === s.id) || (cat === 'destacados' && s.kind === 'key'));
-    if (!inCat(W.shopSel)) W.shopSel = cat === 'destacados' && storyItem ? { kind: 'key', id: storyItem.id } : list[0] || null;
+    if (!inCat(W.shopSel)) W.shopSel = cat === 'destacados' && storyItem ? { kind: 'key', id: storyItem.id } : cat === 'casa' ? list[Math.min(list.length - 1, (run.home | 0) + 1)] : list[0] || null;
     const box = U.el('div', 'sh');
 
     // Cabecera: carrito, título y tu dinero
     const head = U.el('div', 'sh-top');
     head.appendChild(big('cart', 2));
-    head.insertAdjacentHTML('beforeend', `<div class="sh-ttl"><b>${T('Tienda')}</b><span>${T('Mejoras, objetos y caprichos que te acercan a la fortuna.')}</span></div>
-      <div class="sh-cash${W.shopFlash ? ' flash' : ''}">${U.money(run.capital)}</div>`);
+    head.insertAdjacentHTML('beforeend', `<div class="sh-ttl"><b>${T('Tienda')}</b><span>${dual ? T('Aquí solo aceptan dinero limpio') : T('Mejoras, objetos y caprichos que te acercan a la fortuna.')}</span></div>
+      <div class="sh-cash${W.shopFlash ? ' flash' : ''}${dual ? ' clean' : ''}"${dual ? ' data-nokw' : ''}>${dual ? '<i></i>' : ''}${U.money(SN.Economy.wallet)}</div>`);
+    if (dual) head.querySelector('.sh-cash i').appendChild(big('drop', 1));
     W.shopFlash = false;
     box.appendChild(head);
 
     // Categorías
-    const nav = U.el('div', 'sh-nav');
+    const nav = U.el('div', 'sh-nav' + (dual ? ' full' : ''));
     for (const [id, label, ic] of SHOP_CATS) {
       if (id === 'academia' && !(SN.Academy && SN.Academy.open())) continue;
+      if (id === 'casa' && !dual) continue;
       const b = U.el('button', 'sh-nb' + (cat === id ? ' on' : ''));
       b.dataset.cat = id;
       b.appendChild(big(ic, 1));
-      const n = id === 'academia' ? SN.Academy.buyable().length : 0;
+      const n = id === 'academia' ? SN.Academy.buyable().length : id === 'casa' && SN.Life.canBuyHome().ok ? 1 : 0;
       b.insertAdjacentHTML('beforeend', `<span>${label}</span>${n ? `<b class="badge">${n}</b>` : ''}`);
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -463,12 +477,12 @@
       const p = shopProduct(sel);
       if (!p) return null;
       const on = W.shopSel && W.shopSel.kind === sel.kind && W.shopSel.id === sel.id;
-      const c = U.el('button', `sh-card ${p.state}${on ? ' sel' : ''}${on && W.shopBump ? ' bump' : ''}${p.gold ? ' gold' : ''}`);
+      const home = p.home != null, c = U.el('button', `sh-card ${p.state}${on ? ' sel' : ''}${on && W.shopBump ? ' bump' : ''}${p.gold ? ' gold' : ''}${home ? ' home' : ''}${p.here ? ' here' : ''}`);
       c.dataset.kind = sel.kind; c.dataset.id = sel.id;
       c.title = p.name;
-      c.appendChild(big(p.icon, 2));
+      if (home && cat === 'casa') c.appendChild(homePic(p.home)); else c.appendChild(big(p.icon, 2));
       if (p.state === 'locked') { const l = SN.Sprites.node('lock', 1); l.className = 'sh-lock'; c.appendChild(l); }
-      const tagTxt = sel.kind === 'mkt' ? (p.state === 'own' ? T('Abierto') : T('Cerrado')) : p.state === 'own' ? T('Tuyo') : p.price != null ? U.short(p.price) : '—';
+      const tagTxt = sel.kind === 'mkt' ? (p.state === 'own' ? T('Abierto') : T('Cerrado')) : p.here ? T('Vives aquí') : p.state === 'own' ? T('Tuyo') : p.price != null ? U.short(p.price) : '—';
       c.insertAdjacentHTML('beforeend', `<span class="nm">${p.short || p.name}</span><b class="pr">${tagTxt}</b>`);
       c.addEventListener('click', (e) => { e.stopPropagation(); W.shopSel = sel; W.shopBump = true; SN.Audio.sfx('select'); W.refresh(); });
       return c;
@@ -516,7 +530,7 @@
       }
       main.appendChild(rows);
     } else {
-      const grid = U.el('div', 'sh-grid');
+      const grid = U.el('div', 'sh-grid' + (cat === 'casa' ? ' homes' : ''));
       for (const sel of list) { const c = card(sel); if (c) grid.appendChild(c); }
       if (!grid.children.length) grid.appendChild(U.el('div', 'sh-empty', T('Nada por aquí. De momento.')));
       main.appendChild(grid);
@@ -530,17 +544,17 @@
     det.appendChild(U.el('div', 'sh-dh', T('Detalle')));
     if (p) {
       const ico = U.el('div', 'sh-dico');
-      ico.appendChild(big(p.icon, 2));
+      ico.appendChild(p.home != null ? homePic(p.home) : big(p.icon, 2));
       det.appendChild(ico);
       det.insertAdjacentHTML('beforeend', `<b class="sh-dn">${p.name}</b>${p.level ? `<span class="sh-dl">${p.level}</span>` : ''}
-        <p class="sh-dd">${p.desc}</p>${p.effect ? `<div class="sh-de">${p.state === 'own' ? p.effect : T('Siguiente: {e}', { e: p.effect })}</div>` : ''}
+        <p class="sh-dd">${p.desc}</p>${p.effect ? `<div class="sh-de">${p.state === 'own' || p.home != null ? p.effect : T('Siguiente: {e}', { e: p.effect })}</div>` : ''}
         ${p.info ? `<div class="sh-de">${p.info}</div>` : ''}${p.sub ? `<div class="sh-de">${p.sub}</div>` : ''}
         ${p.price != null && p.state !== 'own' ? `<div class="sh-dp">${p.old ? `<s>${U.money(p.old)}</s>` : ''}<b class="${p.state === 'poor' ? 'poor' : ''}">${U.money(p.price)}</b></div>` : ''}
         ${p.note ? `<div class="sh-dnote ${p.state}">${p.note}</div>` : ''}`);
       if (p.action) {
-        const label = { buy: T('Comprar'), up: T('Mejorar a crédito'), offer: T('Ver oferta') }[p.action];
+        const label = { buy: T('Comprar'), up: T('Mejorar a crédito'), offer: T('Ver oferta'), home: T('Mudarme') }[p.action];
         const b = U.el('button', `btn ${p.action === 'offer' ? 'btn-cyan' : 'btn-green'} sh-buy`, label);
-        b.disabled = !!run.position || (p.action === 'buy' && p.state !== 'can') || (p.action === 'up' && p.state !== 'can');
+        b.disabled = !!run.position || (p.action !== 'offer' && p.state !== 'can');
         b.addEventListener('click', (e) => { e.stopPropagation(); shopAct(p, b); });
         det.appendChild(b);
       }
@@ -553,9 +567,12 @@
     if (det.scrollHeight > det.clientHeight) det.classList.add('dense');
   }
 
+  function homePic(i) { const c = SN.Desk.homeView(i); c.className = 'home-pic'; return c; }
+
   // Comprar (o abrir la oferta) con la misma lógica de siempre
   function shopAct(p, btn) {
     const run = S.run, sel = p.sel;
+    if (p.action === 'home') { SN.Game.buyHome(); return; }
     const cheer = (color) => {
       const q = SN.UI.posIn(btn);
       SN.FX.coins(q.x + q.w / 2, q.y, 10, 0.9);
@@ -574,7 +591,7 @@
     }
     // Estilo de vida y objetos dorados: igual que siempre (precio con la rebaja de Don Siete, sin quedarte a cero)
     const price = p.price;
-    if (run.position || run.capital - price < D.sim.bankruptcyThreshold || !SN.Economy.spend(price, 'shop')) { SN.Audio.sfx('error'); return; }
+    if (run.position || !SN.Economy.affords(price) || !SN.Economy.pay(price, 'shop')) { SN.Audio.sfx('error'); return; }
     run.owned[sel.id] = true;
     SN.Desk.dirty();
     SN.Audio.sfx(p.gold ? 'lucky' : 'pay');

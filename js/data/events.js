@@ -12,6 +12,25 @@
 (function (SN) {
   'use strict';
 
+  // EFECTO DOMINÓ (js/systems/world.js): estas noticias traen otra, más floja, en el mercado que depende de ellas.
+  // Sin metal no hay móviles; sin luz no hay tiendas; si los hospitales se llenan, nadie sale de compras...
+  SN.Data.domino = { trend: 0.6, candles: 10 };
+  SN.Data.links = {
+    escasez: { to: 'tecno', dir: -1 },        // se acaba el metal -> los móviles
+    huelga: { to: 'tecno', dir: -1 },
+    mina: { to: 'negocios', dir: 1 },         // oro bajo la ciudad -> las tiendas
+    chips: { to: 'salud', dir: -1 },          // sin chips -> los aparatos de los hospitales
+    lanzamiento: { to: 'mineria', dir: 1 },   // un móvil nuevo -> más metal
+    apagonev: { to: 'negocios', dir: -1 },
+    drones: { to: 'negocios', dir: 1 },
+    brote: { to: 'negocios', dir: -1 },       // un virus -> nadie sale de compras
+    ambulancias: { to: 'negocios', dir: -1 },
+    ambiental: { to: 'salud', dir: 1 },       // el río de colores -> las farmacias
+    suministro: { to: 'tecno', dir: -1 },     // los camiones no llegan
+    consumidores: { to: 'tecno', dir: 1 },
+    aranceles: { to: 'mineria', dir: -1 },
+  };
+
   SN.Data.marketEvents = {
     salud: [
       { id: 'vacuna', kind: 'rumor', tone: 'pos', art: 'vacuna', title: 'La vacuna nueva, a punto de salir', text: 'Hoy se decide si se puede vender.', more: 'Si la aprueban, las farmacéuticas ganarán mucho dinero. Si no, a la basura.', prob: 0.65, yes: 0.11, no: -0.07, yesText: 'Aprueban la vacuna', noText: 'Rechazan la vacuna' },

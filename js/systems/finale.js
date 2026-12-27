@@ -1,11 +1,13 @@
-// FinaleManager: la meta final y los dos finales (los textos, en js/data/finale.js).
+// FinaleManager: la meta final y los finales (los textos, en js/data/finale.js).
 //   start()    -> al llegar a la meta: Kevo escribe por última vez, LOS DESFASADOS entregan lo que falta de NULL.EXE
 //                 y se abre el mercado TÚ (los demás se bloquean)
 //   elección   -> la última oferta del encapuchado (FINAL A) o NULL.EXE en el escritorio (FINAL B). Si no eliges,
 //                 la oferta vuelve cada turno y a la tercera la entidad elige por ti: no decidir también es decidir
 //   endingA()  -> el avatar perfecto (sin pala: termina con el gato)
 //   endingB()  -> NULL.EXE: la terminal, el colapso, la X, las farolas, la despedida... y el epílogo B (la carta
-//                 con la pala, Hacienda y el periódico con Bravo Fines detenido)
+//                 con la pala, Hacienda y el periódico con Bravo Fines detenido). Si le pagaste la bici a Timmy
+//                 (js/systems/laundry.js), viene a prestarte sus ahorros: es el final secreto
+//   collapse() -> la tercera redada (js/systems/narrative.js): detenido, y de vuelta al punto de control
 // Al terminar: FIN, créditos, la partida se cierra y se vuelve al menú. LA PALA solo se gana con el final B.
 // Mientras dura un final no se guarda la partida: si se recarga, se vuelve a la elección.
 (function (SN) {
@@ -55,6 +57,7 @@
       S.run.nullParts = 3;
       SN.Desktop.renderIcons();
       await wait(0.6);
+      await SN.Narrative.chapter('final');
       // Se abre el mercado TÚ: los demás se bloquean y ya no se puede operar
       f.phase = 'choice';
       f.insist = 0;
@@ -134,7 +137,7 @@
       const zero = this.you && this.you.fall > 0.5;
       const cards = D.markets.map((d) => `<div class="fz-card off"><i data-ico="${d.icon}"></i><span>${esc(d.short)}</span>${zero ? '<b>$0</b>' : '<i data-ico="lock"></i>'}</div>`).join('');
       box.innerHTML = `<div class="fz-side">${cards}<div class="fz-card you"><i data-ico="avaTu"></i><span>${esc(Y.name)}</span><b>${esc(Y.tag)}</b></div></div>
-        <div class="fz-main"><div class="fz-head"><i data-ico="avaTu"></i><b>${esc(Y.label)}</b><span class="fz-price">${U.money(run ? run.capital : 0)}</span></div>
+        <div class="fz-main"><div class="fz-head"><i data-ico="avaTu"></i><b>${esc(Y.label)}</b><span class="fz-price">${U.money(run ? SN.Economy.worth() : 0)}</span></div>
         <canvas id="fz-chart" width="222" height="140"></canvas><div class="fz-warn">${esc(Y.warn)}</div></div>`;
       box.querySelectorAll('[data-ico]').forEach((i) => i.appendChild(SN.Sprites.node(i.dataset.ico, 1)));
       const ft = $('finale-trade'), C = F().choice;
@@ -174,7 +177,8 @@
       g.fillStyle = Y.fall > 0 ? P.coral : P.yellow;
       g.fillRect(0, py, W, 1);
       const price = $('finale').querySelector('.fz-price');
-      if (price && S.run) price.textContent = U.money(Y.fall > 0 ? Math.round(S.run.capital * keep) : S.run.capital);
+      // (lo que vales: tu patrimonio. Al ejecutar NULL.EXE, lo que valías cae hasta cero)
+      if (price && S.run) price.textContent = U.money(Y.fall > 0 ? Math.round((Y.worth || 0) * keep) : SN.Economy.worth());
     },
 
     update(dt) {
@@ -311,7 +315,7 @@
       this.termLock = true;
       SN.Desktop.launch('term');
       SN.Music.pulse('danger');
-      const money = U.money(S.run.capital);
+      const money = U.money(SN.Economy.worth());
       for (const s of T.intro.concat(T.steps)) {
         await this.typeCmd(s.cmd);
         for (const o of s.out) { this.termLine(o.replace('{capital}', money)); SN.Audio.sfx('tick'); await wait(0.35); }
@@ -332,9 +336,10 @@
       SN.Music.tapeStop(1.6);
       SN.Audio.sfx('collapse');
       SN.FX.shake(3, 1.2);
+      this.you.worth = SN.Economy.worth();
       this.you.fall = 0.001;
       $('finale').classList.add('falling');
-      SN.Economy.spend(S.run.capital, 'null');
+      SN.Economy.wipe('null');
       await wait(2.8);
       this.renderYou();
       // 3) El encapuchado, con miedo
@@ -461,9 +466,55 @@
       await this.panel(html, 'fin-paper', 'stage-top', SN.T('Seguir'),
         (el) => el.querySelector('.np-ph').appendChild(SN.NewsArt.node('bravoDetenido', 'neg', 0, null, { color: true })));
       SN.Music.force(null);
+      const secret = SN.Laundry.timmyDone();
+      if (secret) await this.timmyLoan();
       await this.catSting();
       await this.powerOff();
-      await this.theEnd('B');
+      await this.theEnd('B', secret);
+    },
+
+    // El final secreto: le pagaste la bici, así que pasa por tu ventana, sube... y te presta sus ahorros
+    async timmyLoan() {
+      const M = F().timmy, Dk = SN.Desk;
+      SN.Music.force('final');
+      SN.Game.camTo({ x: 100, y: 120, zoom: 2 }, 1.2);
+      await wait(0.8);
+      Dk.windowEvent('bici');
+      SN.Audio.sfx('bell');
+      await wait(4.4);
+      SN.Audio.sfx('bell');
+      SN.Game.camTo({ x: 320, y: 250, zoom: 1.5 }, 1.6);
+      await wait(1);
+      for (let i = 0; i < 2; i++) { SN.Audio.sfx('knock'); await wait(0.35); }
+      for (const [who, text] of M.talk) {
+        // (los siete dólares llegan justo cuando los ofrece)
+        if (text === M.talk[2][1]) { Dk.pigHere = true; Dk.dirty(); SN.Audio.sfx('coinBounce'); SN.FX.shake(1, 0.15); }
+        await this.say(who === 'me' ? F().police.me : M.name, text, 2.6);
+      }
+      SN.Audio.sfx('bell');
+      for (const l of M.end) await this.say('', l, 2.8);
+      SN.Game.camTo({ x: 320, y: 180, zoom: 1 }, 1.2);
+      await wait(0.8);
+    },
+
+    // ---------- FINAL C: el colapso (la tercera redada) ----------
+    // El agente ya está en la habitación (js/systems/narrative.js). No cierra la partida: vuelves al punto de control
+    async collapse() {
+      const C = F().c, prof = S.profile;
+      SN.Audio.setMood('silent');
+      this.comic(C.cuffs, 150, 210);
+      SN.Audio.sfx('punch');
+      SN.FX.shake(5, 0.4);
+      SN.Desk.handsOff = true;
+      await wait(1.1);
+      SN.Audio.sfx('siren');
+      await this.black(C.lines.map((text, i) => ({ text, color: i === 2 ? P.yellow : P.creamL })), 7);
+      SN.Officer.reset();
+      SN.Desk.handsOff = false;
+      SN.Cine.setShot(null);
+      prof.endings = Object.assign({}, prof.endings, { C: true });
+      SN.Save.saveProfile();
+      await SN.Bankruptcy.collapse();
     },
 
     // El embargo: el agente de la Policía Fiscal entra en la habitación por el lado de la ventana (de cuerpo entero,
@@ -489,7 +540,7 @@
       const ids = ['pleyzeta', ...D.keyItems.map((k) => k.id), ...D.shop.map((s) => s.id), ...(D.luck && D.luck.golden ? D.luck.golden.map((g) => g.id) : [])]
         .filter((id) => id === 'pleyzeta' || run.owned[id]);
       const names = ids.map((id) => Pz.goods[id]).filter(Boolean);
-      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0];
+      const list = names.length > 1 ? SN.T('{a} y {b}', { a: names.slice(0, -1).join(', '), b: names[names.length - 1] }) : names[0];
       O.prop = 'list';
       await cop(Pz.read.replace('{list}', list));
       const last = ids[ids.length - 1];
@@ -554,9 +605,10 @@
     },
 
     // ---------- FIN y créditos ----------
-    async theEnd(which) {
+    async theEnd(which, secret = false) {
       const C = F().credits;
-      const extra = which === 'B' ? `<p class="cr-final">${esc(C.b)}</p><p class="cr-pala"><i data-ico="pala"></i>${esc(C.pala)}</p>` : `<p class="cr-final">${esc(C.a)}</p>`;
+      if (secret) S.profile.endings = Object.assign({}, S.profile.endings, { S: true });
+      const extra = which === 'B' ? `<p class="cr-final">${esc(secret ? C.s : C.b)}</p><p class="cr-pala"><i data-ico="pala"></i>${esc(C.pala)}</p>` : `<p class="cr-final">${esc(C.a)}</p>`;
       SN.Music.force(which === 'B' ? 'final' : 'menu2');
       await this.panel(`<div class="cr-fin">${esc(F().end)}</div><div class="cr-title">${esc(C.title)}</div>${C.lines.map((l) => `<p>${esc(l)}</p>`).join('')}${extra}`,
         'fin-credits', 'stage-top', C.back);
@@ -603,6 +655,7 @@
       SN.Desk.noPC = false;
       SN.Desk.palaHere = false;
       SN.Desk.palaPos = null;
+      SN.Desk.pigHere = false;
       SN.Desk.handsOff = false;
       SN.Officer.reset();
       SN.Desk.phaseOverride = null;

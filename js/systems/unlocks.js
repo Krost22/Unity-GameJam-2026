@@ -55,7 +55,8 @@
       if (run.debt && !run.debt.paid) return null; // primero paga lo que debes
       if (run.stepOpen) return this.complete(st);
       if (st.kind === 'gift') return this.giveGift(st);
-      if (st.kind === 'goal' && run.capital >= st.amount) return this.reachGoal(st);
+      // (la meta es de PATRIMONIO: los dos dineros, tus empresas y tu casa)
+      if (st.kind === 'goal' && SN.Economy.worth() >= st.amount) return this.reachGoal(st);
       return null;
     },
 
@@ -72,10 +73,21 @@
       const run = S.run, up = SN.Upgrades.def(st.upgrade);
       run.gifts[st.upgrade] = true;
       for (const id of st.markets || []) this.unlock(id);
+      if (st.id === D.dirty.step) this.goDirty();
       SN.Debt.open({ id: st.id, kind: 'gift', label: T('el regalo ({name})', { name: up.name }), amount: st.debt, days: st.days });
       run.stepOpen = true;
       SN.Events.emit('gift:given', { step: st, upgrade: st.upgrade });
       return { type: 'gift', step: st };
+    },
+
+    // Desde aquí hay dos dineros: todo lo que tenías resulta que estaba sucio. Llega con una lavandería de regalo
+    // (js/systems/laundry.js) y con el casino (js/systems/casino.js) en el escritorio
+    goDirty() {
+      const run = S.run;
+      if (run.flags.dirty) return;
+      run.flags.dirty = true;
+      SN.Laundry.gift('negocios');
+      SN.Events.emit('dirty:start');
     },
 
     reachGoal(st) {
@@ -137,7 +149,7 @@
     acceptOffer(id) {
       if (!this.canBuyItem(id).ok) return null;
       const run = S.run, st = this.step(), o = this.offer(id), it = o.item;
-      if (o.now) SN.Economy.spend(o.now, 'shop');
+      if (o.now) SN.Economy.pay(o.now, 'shop');
       run.owned[id] = true;
       SN.Debt.open({ id: st.id, kind: 'item', label: it.short, amount: o.debt, days: o.days });
       run.stepOpen = true;

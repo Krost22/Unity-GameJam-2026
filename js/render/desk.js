@@ -2,6 +2,7 @@
 // (donde vive FUTURO.exe) y las manos del protagonista en el teclado y el ratón. A la izquierda, la ventana
 // con persianas y la ciudad detrás, la planta, el gato dormido y la taza; a la derecha, el calendario del
 // plazo, la estantería, la caja de la consola y el ramen.
+// La casa mejora (D.homes): HOMES dice cómo son la pared, la mesa y la ventana de cada etapa.
 // Capas: fondo estático (caché) -> vista de la ventana (animada) -> persianas y planta -> gato, vapor,
 // teclas -> manos -> luz (tinte por hora del día, brillo del monitor según la operación, motas de polvo).
 (function (SN) {
@@ -18,6 +19,19 @@
   const KB = { x: 84, y: 150, w: 128, h: 22 };
   const HANDS = { kx: 104, ky: 158, mx: 247, my: 154 };
   SN.SCREEN = { x: SCR.x * 2, y: SCR.y * 2, w: SCR.w * 2, h: SCR.h * 2 };
+
+  // LA CASA, etapa a etapa (el mismo orden que D.homes). wall: [fondo, raya, trama]; desk: [borde, tablero, veta,
+  // canto, astilla]; frame: [marco, junta, alféizar, brillo]; up: cuánto baja la ciudad en la ventana (vives más
+  // alto); lift: cuánto están subidas las persianas; led: la tira de luz de la estantería
+  const HOMES = [
+    { wall: [P.wall, P.wallM, P.wallD], pat: 'panel', damp: 1, desk: [P.wood, P.woodM, P.woodD, P.woodDD, '#8A4038'], frame: [P.coalD, P.violetD, P.coalL, P.violetL] },
+    { wall: ['#2C4A78', '#264069', '#213759'], pat: 'panel', damp: 0.16, desk: [P.wood, P.woodM, P.woodD, P.woodDD, '#8A4038'], frame: [P.coalD, P.violetD, P.coalL, P.violetL] },
+    { wall: ['#5A2A5E', '#6E3670', '#C98A4A'], pat: 'papel', desk: ['#C06A4C', '#96503F', '#74382F', '#4A2230', '#A85C47'], frame: [P.creamDD, P.creamM, P.creamD, P.creamL] },
+    { wall: ['#5A5F7E', '#50556F', '#474B64'], pat: 'liso', desk: ['#B9B2D0', '#8F88AC', '#7C7599', '#54506E', '#9A93B6'], frame: [P.coalD, P.coalL, P.creamDD, P.creamM], up: 9, lift: 0.35, led: P.cyan },
+    { wall: ['#2E2A44', '#3C3757', '#D9A441'], pat: 'marmol', desk: ['#E0AE4C', '#4A2A30', '#381E27', '#1F1019', '#5A353A'], frame: [P.yellowDD, P.yellowD, P.yellowDD, P.yellowL], up: 20, lift: 0.7, led: P.yellow },
+    { wall: ['#141B3C', '#1C2650', '#E8BE5A'], pat: 'deco', desk: ['#F2CE6E', '#1B1D33', '#262A47', '#0C0D1C', '#303657'], frame: [P.yellowD, P.yellow, P.yellowD, P.yellowL], up: 34, lift: 0.95, led: P.yellowL, clouds: true },
+  ];
+  const homeOf = (st) => HOMES[U.clamp(st.home | 0, 0, HOMES.length - 1)];
 
   // Dígitos diminutos (3x5) para el pósit y el calendario
   const MINI = {
@@ -70,7 +84,7 @@
   // Cosas que pasan al otro lado de la ventana (ver Desk.windowEvent)
   const winEvents = [];
   let blindLift = 0;
-  const WIN_DUR = { ambulancia: 6, apagon: 7, fuegos: 4.5, encapuchado: 7, dron: 6, camion: 7, lluvia: 22, cuervo: 8, temblor: 2.5, oro: 14, farolas: 8 };
+  const WIN_DUR = { ambulancia: 6, apagon: 7, fuegos: 4.5, encapuchado: 7, dron: 6, camion: 7, lluvia: 22, cuervo: 8, temblor: 2.5, oro: 14, farolas: 8, bici: 6 };
   let room = null, rg = null;
   const motes = Array.from({ length: 12 }, (_, i) => ({ x: 4 + (i * 37) % 44, y: 30 + (i * 53) % 110, s: 0.3 + (i % 5) * 0.12, ph: i }));
 
@@ -92,6 +106,17 @@
     PALA_DESK: { x: 160, y: 139 },
     // La pala suelta (de pie, entera), para llevarla en la mano
     palaSprite() { const c = Px.canvas(12, 42), g = Px.ctx(c); g.translate(-308, -92); drawPala(g); return c; },
+    pigHere: false, // el cerdito de Timmy, en tu mesa (final secreto)
+    // Una miniatura de la casa en esa etapa: la ventana, la pared y un trozo de mesa (para la tienda)
+    homeView(stage, w = 60, h = 40) {
+      const st = Object.assign({}, this.state(), { home: stage, dark: 0, phase: 'evening' });
+      const full = Px.canvas(RW, RH), q = Px.ctx(full), c = Px.canvas(w, h), g = Px.ctx(c), top = h - 9, live = winEvents.splice(0);
+      drawWall(q, st); drawWindowFrame(q, st); drawWindowView(q, st); drawBlinds(q, st, Math.max(0.55, homeOf(st).lift || 0)); drawDesk(q, st);
+      winEvents.push(...live);
+      g.drawImage(full, 0, 96 - top, w, top, 0, 0, w, top);
+      g.drawImage(full, 0, DESK_Y, w, h - top, 0, top, w, h - top);
+      return c;
+    },
     // Sin manos en la mesa (el embargo del final B: te han apartado del teclado). El ratón se queda en su sitio
     handsOff: false,
     dirty() { bgKey = ''; },
@@ -126,10 +151,14 @@
       // El cuervo del alféizar y el encapuchado de la azotea: solo mientras se ven
       if (inside(win) && ev.includes('cuervo')) { SN.Audio.sfx('tick'); return SN.Cipher.discover('cuervo'); }
       if (inside(win) && ev.includes('encapuchado')) return SN.Cipher.discover('azotea');
+      // Un respiro al día por cada cosa: el gato y la Pleyzeta quitan estrés (js/systems/life.js)
+      const relax = (what, rx, ry, sfx) => { if (!SN.UI.dual || SN.UI.busy || !SN.Life.relax(what)) return; SN.Audio.sfx(sfx); SN.UI.roomFloat(SN.T('−{n} estrés', { n: SN.Data.stress[what] }), rx * 2, ry * 2); };
+      if (run && inside([276, 98, 44, 42]) && !this.hideConsole) { relax('console', 296, 96, 'select'); return null; }
       // El gato: solo despierto se le ve el collar
       if (inside([2, 142, 64, 34])) {
         const st = SN.Hero.cat.state;
         SN.Hero.petCat();
+        relax('cat', 34, 138, 'purr');
         // (solo cuando algo le ha despertado de verdad: un susto, una gran pérdida, alguien en la ventana)
         if (!['awake', 'arch', 'alert'].includes(st)) { SN.Audio.sfx('tick'); return null; }
         return SN.Cipher.discover('gato');
@@ -187,6 +216,8 @@
         noPC: this.noPC,
         pala: this.palaHere || !!(SN.State.profile && SN.State.profile.pala),
         palaPos: this.palaPos,
+        pig: this.pigHere,
+        home: run ? run.home | 0 : 0,
       };
     },
 
@@ -200,7 +231,8 @@
       rg.drawImage(bg, 0, 0);
       drawWindowView(rg, st);
       // Las persianas se suben solas cuando pasa algo fuera (para que se vea), y bajan después
-      blindLift += ((winEvents.length ? 1 : 0) - blindLift) * Math.min(1, dt * 2.5);
+      // (en las casas buenas están casi siempre subidas: para algo pagas las vistas)
+      blindLift += ((winEvents.length ? 1 : homeOf(st).lift || 0) - blindLift) * Math.min(1, dt * 2.5);
       drawBlinds(rg, st, blindLift);
       rg.drawImage(fg, 0, 0);
       drawLampGlowBehind(rg, st);
@@ -222,12 +254,13 @@
   function buildBack(st) {
     const c = Px.canvas(RW, RH), g = Px.ctx(c);
     drawWall(g, st);
-    drawWindowFrame(g);
+    drawWindowFrame(g, st);
     drawRightWall(g, st);
     if (st.pala && !st.palaPos) drawPala(g);
     if (!st.noPC) drawMonitor(g);
-    drawDesk(g);
+    drawDesk(g, st);
     if (st.pala && st.palaPos === 'desk') drawPalaOnDesk(g);
+    if (st.pig) drawPig(g);
     drawConsoleBox(g, st);
     if (!st.noPC) drawPad(g, st);
     if (!st.noPC) drawKeyboard(g, st);
@@ -331,21 +364,85 @@
   }
 
   function drawWall(g, st) {
-    R(g, 0, 0, RW, RH, P.wall);
-    // Paneles verticales y una trama muy suave
-    for (let x = 2; x < RW; x += 9) R(g, x, 0, 1, DESK_Y, P.wallM);
-    for (let y = 1; y < DESK_Y; y += 4) for (let x = (y * 3) % 7; x < RW; x += 7) R(g, x, y, 1, 1, P.wallD);
+    const H = homeOf(st), [a, b, c] = H.wall;
+    R(g, 0, 0, RW, RH, a);
+    if (H.pat === 'panel') {
+      // Paneles verticales y una trama muy suave
+      for (let x = 2; x < RW; x += 9) R(g, x, 0, 1, DESK_Y, b);
+      for (let y = 1; y < DESK_Y; y += 4) for (let x = (y * 3) % 7; x < RW; x += 7) R(g, x, y, 1, 1, c);
+      if (H.damp) drawDamp(g, H.damp);
+    } else if (H.pat === 'papel') {
+      // Papel pintado: rombos con un punto dorado, y zócalo
+      for (let y = -6; y < DESK_Y; y += 12) for (let x = (y / 12) & 1 ? 0 : 8; x < RW + 8; x += 16) {
+        for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) { R(g, x + sx * i, y + i, 1, 1, b); R(g, x + sx * i, y + 10 - i, 1, 1, b); }
+        R(g, x, y + 5, 1, 1, c);
+      }
+      R(g, 0, DESK_Y - 22, RW, DESK_Y, '#43204A'); R(g, 0, DESK_Y - 22, RW, 1, '#8A4A7E'); R(g, 0, DESK_Y - 19, RW, 1, '#341838');
+    } else if (H.pat === 'liso') {
+      // Pared lisa de piso nuevo: una franja oscura abajo y la luz que baja del techo
+      for (let y = 0; y < 26; y += 2) R(g, 0, y, RW, 1, PK.mix(a, '#8A90B4', 0.35 * (1 - y / 26)));
+      R(g, 0, DESK_Y - 30, RW, 32, b); R(g, 0, DESK_Y - 30, RW, 1, c);
+    } else if (H.pat === 'marmol') {
+      // Mármol oscuro con vetas y juntas doradas
+      const rng = new SN.RNG(11);
+      for (let i = 0; i < 46; i++) { let x = rng.int(0, RW), y = rng.int(0, DESK_Y); for (let k = 0; k < 14; k++) { R(g, x, y, 2, 1, k % 5 ? b : '#5A5480'); x += rng.int(1, 3); y += rng.int(-1, 1); } }
+      for (const x of [47, 272]) R(g, x, 0, 1, DESK_Y, c);
+      R(g, 0, 92, 47, 1, c); R(g, 272, 50, 48, 1, c);
+    } else {
+      // Art déco: abanicos dorados sobre azul noche
+      for (let y = 6; y < DESK_Y + 10; y += 12) for (let x = 0; x < RW + 12; x += 24) {
+        const ox = x + ((((y - 6) / 12) & 1) ? 12 : 0);
+        for (const r of [11, 7, 3]) for (let i = 0; i <= 12; i++) { const an = Math.PI * i / 12; R(g, Math.round(ox + Math.cos(an) * r), Math.round(y - Math.sin(an) * r * 0.9), 1, 1, r === 11 ? '#6E5A3A' : b); }
+      }
+      for (const x of [46, 273]) { R(g, x, 0, 1, DESK_Y, c); R(g, x + (x < 100 ? -2 : 2), 0, 1, DESK_Y, '#6E5A3A'); }
+    }
     // Rodapié de la pared tras la mesa
-    R(g, 0, DESK_Y - 3, RW, 3, P.wallD);
+    R(g, 0, DESK_Y - 3, RW, 3, H.pat === 'panel' ? c : PK.mix(a, '#000000', 0.45));
   }
 
-  function drawWindowFrame(g) {
-    const { x, y, w, h } = WIN;
-    R(g, x - 2, y - 2, w + 4, h + 4, P.coalD);
-    R(g, x - 1, y - 1, w + 2, h + 2, P.violetD);
+  // Las humedades del primer cuarto. La grande, a la derecha, se llama Rita (y al pintar se sigue notando)
+  function drawDamp(g, k) {
+    const rng = new SN.RNG(5);
+    g.save();
+    for (const [cx, cy, rx, ry] of [[306, 66, 13, 20], [299, 84, 9, 8], [8, 112, 11, 13], [30, 104, 7, 6], [296, 3, 12, 6]]) {
+      for (let y = -ry; y <= ry; y++) {
+        const w = rx * Math.sqrt(1 - (y * y) / (ry * ry)) + rng.int(-1, 1);
+        if (w < 1) continue;
+        g.globalAlpha = 0.5 * k; R(g, Math.round(cx - w), cy + y, Math.round(w * 2), 1, '#1C1A33');
+        g.globalAlpha = 0.75 * k; R(g, Math.round(cx - w), cy + y, 1, 1, '#6A5C3E'); R(g, Math.round(cx + w), cy + y, 1, 1, '#6A5C3E');
+      }
+      g.globalAlpha = 0.8 * k;
+      for (let i = 0; i < 9; i++) R(g, cx + rng.int(-rx + 3, rx - 3), cy + rng.int(-ry + 2, ry - 2), 1, 1, i % 3 ? '#3E5A44' : '#7E8A52');
+    }
+    // Un desconchón con el ladrillo a la vista y una grieta que sube
+    if (k > 0.5) {
+      g.globalAlpha = 1;
+      R(g, 276, 58, 3, 7, '#7A3A3A'); R(g, 275, 60, 5, 3, '#7A3A3A'); R(g, 275, 61, 5, 1, '#4E2430');
+      let x = 2, y = 100; for (let i = 0; i < 9; i++) { R(g, x, y, 1, 3, P.coalD); x += rng.int(-1, 1); y -= 2; }
+    }
+    g.restore();
+  }
+
+  function drawWindowFrame(g, st) {
+    const { x, y, w, h } = WIN, [a, b, c, d] = homeOf(st).frame;
+    R(g, x - 2, y - 2, w + 4, h + 4, a);
+    R(g, x - 1, y - 1, w + 2, h + 2, b);
     R(g, x, y, w, h, P.navyD); // hueco (lo tapa la vista animada)
     // Alféizar
-    R(g, x - 4, y + h + 1, w + 8, 3, P.coalL); R(g, x - 4, y + h + 1, w + 8, 1, P.violetL); R(g, x - 4, y + h + 4, w + 8, 1, P.coalD);
+    R(g, x - 4, y + h + 1, w + 8, 3, c); R(g, x - 4, y + h + 1, w + 8, 1, d); R(g, x - 4, y + h + 4, w + 8, 1, a);
+  }
+
+  // El cerdito de Timmy, en tu mesa: siete dólares en monedas (final secreto)
+  function drawPig(g) {
+    const sp = new PK.Sprite(26, 22), pink = [P.magentaDD, P.magentaD, P.magentaL, '#FFC4E6'];
+    sp.rect(6, 15, 3, 5, P.magentaD).rect(14, 15, 3, 5, P.magentaD);
+    sp.part(sp.mask().ellipse(11.5, 11, 9, 6.6), pink, { light: [1, -1], lit: 3 });
+    sp.part(sp.mask().poly([[15, 6], [17, 1], [20, 7]]), pink, { light: [1, -1] });
+    sp.part(sp.mask().ellipse(20, 11.5, 2.8, 3), pink, { light: [1, -1] });
+    sp.rect(19, 11, 1, 2, P.magentaD).rect(21, 11, 1, 2, P.magentaD).rect(16, 8, 2, 2, P.coalD).px(16, 8, P.white).rect(9, 5, 5, 1, P.coalD);
+    R(g, 188, 151, 22, 2, homeOf(Desk.state()).desk[3]);
+    g.drawImage(sp.c, 187, 132);
+    for (const [x, y] of [[212, 148], [217, 150], [214, 145]]) { R(g, x, y, 5, 3, P.yellowD); R(g, x, y, 5, 1, P.yellowL); }
   }
 
   // lift: 0 = bajadas, 1 = subidas casi del todo (las láminas se amontonan arriba)
@@ -353,7 +450,7 @@
     const { x, y, w, h } = WIN;
     const lit = st.phase === 'morning' ? [P.creamL, P.creamM, '#CFC4EE'] : st.phase === 'evening' ? ['#FFD49A', '#FFA65A', '#E0663F'] : ['#5C4A96', '#45367A', '#2E2458'];
     // Láminas: entra luz por los huecos (se ve la ciudad)
-    const bottom = Math.round(y + h - 1 - (h - 12) * lift);
+    const bottom = Math.round(y + h - 1 - (h - 12) * lift), F = homeOf(st).frame;
     for (let sy = y + 2; sy < bottom; sy += 5) {
       R(g, x, sy, w, 1, lit[0]);
       R(g, x, sy + 1, w, 1, lit[1]);
@@ -362,10 +459,10 @@
     // Láminas recogidas: un bloque apretado en el borde de abajo de la persiana
     if (lift > 0.05) { R(g, x, bottom - 1, w, 3, lit[2]); R(g, x, bottom - 1, w, 1, lit[0]); }
     // Riel superior y cordón
-    R(g, x - 2, y - 3, w + 4, 3, P.coalL); R(g, x - 2, y - 3, w + 4, 1, P.violetL);
+    R(g, x - 2, y - 3, w + 4, 3, F[2]); R(g, x - 2, y - 3, w + 4, 1, F[3]);
     R(g, x + w - 6, y, 1, h - 8, P.creamDD); R(g, x + w - 7, y + h - 8, 3, 3, P.creamD);
     // Montante central
-    R(g, x + Math.floor(w / 2) - 1, y, 2, h, P.violetD);
+    R(g, x + Math.floor(w / 2) - 1, y, 2, h, F[1]);
   }
 
   // Planta colgante: lustrosa si la compraste ("que no se muere"), mustia si no
@@ -437,7 +534,10 @@
       if (st.dark >= 3) { for (const cx of [284, 286, 288]) R(g, cx, 56, 1, 5, P.coralD); R(g, 284, 60, 5, 1, P.coralD); R(g, 288, 61, 1, 1, P.coralD); }
     }
     // Estantería
-    R(g, 271, 88, 49, 3, P.woodM); R(g, 271, 88, 49, 1, P.wood); R(g, 271, 91, 49, 1, P.woodDD);
+    const H = homeOf(st);
+    R(g, 271, 88, 49, 3, H.desk[1]); R(g, 271, 88, 49, 1, H.desk[0]); R(g, 271, 91, 49, 1, H.desk[3]);
+    // En las casas buenas, una tira de luz por debajo
+    if (H.led) { R(g, 273, 92, 45, 1, H.led); g.globalAlpha = 0.22; R(g, 273, 93, 45, 3, H.led); g.globalAlpha = 0.1; R(g, 273, 96, 45, 5, H.led); g.globalAlpha = 1; }
     const books = [[P.cyan, 14], [P.orange, 16], [P.violetL, 13], [P.coral, 15]];
     let bx = 274;
     for (const [c, h] of books) { R(g, bx, 88 - h, 4, h, P.coalD); R(g, bx + 1, 89 - h, 2, h - 1, c); R(g, bx + 1, 92 - h, 2, 1, P.creamL); bx += 5; }
@@ -529,16 +629,18 @@
     R(g, x + w - 26, y + h - 5, 3, 2, P.coalL); R(g, x + w - 21, y + h - 5, 3, 2, P.coalL);
   }
 
-  function drawDesk(g) {
+  function drawDesk(g, st) {
     // Tablero: la luz de la ventana lo calienta por la izquierda
-    R(g, 0, DESK_Y, RW, RH - DESK_Y, P.woodM);
-    R(g, 0, DESK_Y, RW, 2, P.wood);
-    for (let y = DESK_Y + 6; y < RH; y += 9) R(g, 0, y, RW, 1, P.woodD);
+    const [edge, top, vein, dark, chip] = homeOf(st).desk, plank = st.home < 3;
+    R(g, 0, DESK_Y, RW, RH - DESK_Y, top);
+    R(g, 0, DESK_Y, RW, 2, edge);
+    if (plank) for (let y = DESK_Y + 6; y < RH; y += 9) R(g, 0, y, RW, 1, vein);
     const rng = new SN.RNG(42);
-    for (let i = 0; i < 70; i++) R(g, rng.int(0, RW - 10), rng.int(DESK_Y + 3, RH - 2), rng.int(4, 14), 1, rng.next() < 0.5 ? P.woodD : '#8A4038');
-    for (let i = 0; i < 4; i++) R(g, 0, RH - 4 + i, RW, 1, i < 2 ? P.woodD : P.woodDD);
+    // Vetas de la madera; en las mesas caras, solo unos reflejos
+    for (let i = 0; i < (plank ? 70 : 26); i++) R(g, rng.int(0, RW - 10), rng.int(DESK_Y + 3, RH - 2), rng.int(4, 14) * (plank ? 1 : 2), 1, rng.next() < 0.5 ? vein : chip);
+    for (let i = 0; i < 4; i++) R(g, 0, RH - 4 + i, RW, 1, i < 2 ? vein : dark);
     // Sombra del monitor sobre la mesa
-    R(g, MON.x + 8, DESK_Y + 3, MON.w - 16, 2, P.woodD);
+    R(g, MON.x + 8, DESK_Y + 3, MON.w - 16, 2, vein);
   }
 
   function keyColors(st, k) {
@@ -667,8 +769,9 @@
     }
     g.restore();
     // Ciudad con parallax: se mueve menos que la cámara
-    const par = Math.round(-Desk.camShift * 0.12);
-    const base = y + h;
+    // (en las casas caras vives más alto: la ciudad queda más abajo, y desde el ático se ven las nubes)
+    const par = Math.round(-Desk.camShift * 0.12), H = homeOf(st);
+    const base = y + h + (H.up || 0);
     g.save();
     g.beginPath(); g.rect(x, y, w, h); g.clip();
     const dark = st.dark;
@@ -692,6 +795,14 @@
     if (night || st.phase === 'evening') {
       const flick = Math.sin(t * 13) + Math.sin(t * 3.1) > -0.4;
       if (flick) { R(g, x + 52 + par, y + 34, 12, 3, P.magenta); R(g, x + 53 + par, y + 35, 10, 1, P.magentaL); }
+    }
+    if (H.clouds) {
+      const col = night ? '#3A3470' : st.phase === 'evening' ? '#FFB58A' : P.creamL;
+      for (let i = 0; i < 4; i++) {
+        const cx = Math.round(x - 26 + ((i * 23 + t * (1.2 + i * 0.5)) % (w + 40))), cy = y + h - 13 + (i * 5) % 11;
+        g.globalAlpha = 0.85; R(g, cx, cy, 24, 4, col); R(g, cx + 4, cy - 2, 14, 2, col); R(g, cx + 8, cy - 4, 7, 2, col);
+      }
+      g.globalAlpha = 1;
     }
     drawWindowEvents(g, x, y, w, h, base, par, night);
     g.restore();
@@ -772,12 +883,22 @@
       } else if (e.kind === 'cuervo') {
         // Llega volando, se posa en el alféizar, gira la cabeza y se va
         const land = U.clamp(a / 1.2, 0, 1), leave = U.clamp((a - e.dur + 1.4) / 1.4, 0, 1);
-        const cx = Math.round(x + w - 10 + (1 - land) * 16 + leave * 18), cy = Math.round(base - 4 - (1 - land) * 14 - leave * 16);
+        const cx = Math.round(x + w - 10 + (1 - land) * 16 + leave * 18), cy = Math.round(y + h - 4 - (1 - land) * 14 - leave * 16);
         R(g, cx, cy, 5, 3, '#0A0812'); R(g, cx + 4, cy - 2, 3, 3, '#0A0812');
         const look = Math.sin(a * 1.5) > 0 ? 1 : -1;
         R(g, look > 0 ? cx + 7 : cx + 3, cy - 1, 1, 1, P.yellow);
         R(g, cx + (look > 0 ? 5 : 4), cy - 1, 1, 1, P.coral);
         if (land < 1 || leave > 0) R(g, cx + 1, cy - 2 + (Math.floor(a * 10) % 2) * 3, 3, 1, '#0A0812');
+      } else if (e.kind === 'bici') {
+        // Timmy pasa en su bici, se para en medio, saluda y sigue
+        const go = k < 0.4 ? k / 0.4 * 0.5 : k < 0.68 ? 0.5 : 0.5 + (k - 0.68) / 0.32 * 0.5, moving = k < 0.4 || k > 0.68;
+        const bx = Math.round(x - 14 + go * (w + 16)), by = base - 3, sp = moving ? Math.floor(a * 12) % 2 : 0;
+        for (const wx of [0, 9]) { Px.circleOutline(g, bx + wx, by, 3, P.creamL); R(g, bx + wx + (sp ? 0 : -1), by + (sp ? -1 : 0), sp ? 1 : 3, sp ? 3 : 1, P.creamDD); }
+        Px.line(g, bx, by, bx + 3, by - 5, P.coral); Px.line(g, bx + 3, by - 5, bx + 8, by - 5, P.coral); Px.line(g, bx + 9, by, bx + 8, by - 7, P.coral); R(g, bx + 7, by - 8, 3, 1, P.creamL);
+        R(g, bx + 2, by - 6, 3, 1, P.coalD); R(g, bx + 2, by - 12, 4, 6, P.cyan); R(g, bx + 3, by - 6, 2, 4, P.navyLL); // el niño: camiseta y pantalón
+        R(g, bx + 2, by - 17, 5, 5, P.skin); R(g, bx + 2, by - 18, 5, 2, P.hairL); R(g, bx + 5, by - 15, 1, 1, P.coalD);
+        if (moving) R(g, bx + 5, by - 11, 4, 1, P.skin);
+        else R(g, bx + 6, by - 13 - (Math.floor(a * 6) % 2) * 2, 1, 4, P.skin);
       } else if (e.kind === 'temblor') {
         g.globalAlpha = 0.4 * fade;
         for (let n = 0; n < 14; n++) R(g, x + ((n * 11 + e.seed) % w), y + 20 + ((n * 17 + a * 40) % (h - 20)), 1, 1, P.creamD);

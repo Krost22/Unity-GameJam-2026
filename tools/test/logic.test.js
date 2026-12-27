@@ -10,9 +10,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const FILES = [
   'js/core/sn.js', 'js/core/events.js', 'js/core/i18n.js',
   'js/data/markets.js', 'js/data/events.js', 'js/data/simulation.js', 'js/data/progression.js', 'js/data/luck.js',
-  'js/data/cipher.js', 'js/data/academy.js', 'js/data/story.js', 'js/data/chat.js', 'js/data/finale.js',
+  'js/data/cipher.js', 'js/data/academy.js', 'js/data/laundry.js', 'js/data/casino.js', 'js/data/story.js', 'js/data/chat.js', 'js/data/finale.js',
   'js/core/state.js',
-  'js/systems/economy.js', 'js/systems/academy.js', 'js/systems/time.js', 'js/systems/debt.js', 'js/systems/market-sim.js',
+  'js/systems/economy.js', 'js/systems/academy.js', 'js/systems/laundry.js', 'js/systems/casino.js', 'js/systems/life.js', 'js/systems/time.js', 'js/systems/debt.js', 'js/systems/market-sim.js',
   'js/systems/trading.js', 'js/systems/unlocks.js', 'js/systems/upgrades.js', 'js/systems/save.js',
   'js/systems/cipher.js', 'js/systems/luck.js', 'js/systems/shopwatch.js', 'js/ui/keywords.js',
 ];

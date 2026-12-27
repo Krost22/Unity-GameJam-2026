@@ -1,7 +1,8 @@
-// Los dos finales (la secuencia está en js/systems/finale.js). Al llegar a la meta se abre el mercado TÚ y hay
+// Los finales (la secuencia está en js/systems/finale.js). Al llegar a la meta se abre el mercado TÚ y hay
 // que elegir: aceptar la última oferta del encapuchado (FINAL A, el avatar perfecto) o ejecutar NULL.EXE, que
 // entregan LOS DESFASADOS por partes (FINAL B: lo pierdes todo... y luego llega Hacienda).
-// La pala solo se gana en el final B.
+// La pala solo se gana en el final B. Hay dos más: el COLAPSO (C, la tercera redada: la partida no se pierde, vuelves
+// al punto de control) y el SECRETO (S, el final B de quien le pagó la bici a Timmy).
 (function (SN) {
   'use strict';
   SN.Data.finale = {
@@ -114,6 +115,27 @@
       caption: 'Bravo Fines, con gafas de sol, en el asiento de atrás del coche patrulla.',
     },
 
+    // ---------- FINAL C: el colapso (tercera redada) ----------
+    c: {
+      cuffs: '¡CLIC!',
+      lines: ['Se llevan el ordenador, el dinero y el suavizante.', 'El juez pregunta por qué. Tú preguntas a cuánto está la fianza.', 'En la celda hay un chico con una capa. Dice que todo tiene arreglo.'],
+      title: 'EL COLAPSO',
+      message: 'Lavaste tanto que no quedó nada.',
+    },
+
+    // ---------- FINAL SECRETO: el préstamo de Timmy (final B, con la bici pagada) ----------
+    timmy: {
+      name: 'Timmy',
+      talk: [
+        ['timmy', '¡Hola! ¿Te han robado?'],
+        ['me', 'Algo así.'],
+        ['timmy', 'Toma. Hay siete dólares. Me los devuelves cuando puedas.'],
+        ['me', '¿Con intereses?'],
+        ['timmy', '¿Qué son intereses?'],
+      ],
+      end: ['Siete dólares.', 'El primer préstamo sin letra pequeña.'],
+    },
+
     // ---------- FIN ----------
     end: 'FIN',
     credits: {
@@ -121,6 +143,7 @@
       lines: ['Un juego de KrostGames y Adrede', 'Hecho para la Official 2026 Unity Game Jam', 'Tema: Lucky Number', '', 'Gracias por jugar.'],
       a: 'Final: EL AVATAR PERFECTO',
       b: 'Final: NULL.EXE',
+      s: 'Final secreto: EL PRÉSTAMO DE TIMMY',
       pala: 'Has conseguido: LA PALA',
       back: 'Volver al menú',
     },

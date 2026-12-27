@@ -820,6 +820,58 @@
       R(g, 11, 9, 13, 3, P.coal); R(g, 12, 9, 2, 1, P.creamL); R(g, 14, 14, 6, 2, P.creamL);
       Px.line(g, 26, 22, 32, 16, P.skin, 2);
     },
+    // ---------- Los rivales (D.rivals) ----------
+    // El Tiburón: traje, corbata, aleta y todos los dientes. Detrás, su gráfica
+    tiburon(g) {
+      sky(g, P.cyanL, P.creamL); ground(g, 35, P.navyL);
+      Px.line(g, 38, 31, 46, 24, P.greenD, 2); Px.line(g, 46, 24, 51, 27, P.greenD, 2); Px.line(g, 51, 27, 60, 11, P.greenD, 2); R(g, 54, 9, 8, 2, P.greenD); R(g, 60, 9, 2, 8, P.greenD);
+      for (let i = 0; i < 9; i++) R(g, 16 + i, 5 - i * 0.6, 9 - i, 1, P.coalL); // aleta
+      for (let i = 0; i < 7; i++) R(g, 20 - i, 1 + i, 2 + i, 1, P.coalL);
+      Px.ellipse(g, 21, 15, 12, 9, P.coalL); R(g, 30, 12, 8, 6, P.coalL); R(g, 37, 14, 3, 3, P.coalL); // cabeza y morro
+      R(g, 14, 18, 22, 5, P.creamL); for (let x = 16; x < 36; x += 4) { R(g, x, 18, 2, 2, P.coral); }
+      R(g, 13, 17, 24, 1, P.coal); R(g, 25, 10, 4, 3, P.creamL); R(g, 27, 11, 2, 2, P.coal); R(g, 24, 8, 6, 1, P.coal);
+      R(g, 6, 25, 30, 15, P.navy); R(g, 16, 24, 10, 6, P.creamL); R(g, 20, 25, 3, 13, P.coral); R(g, 12, 27, 3, 8, P.navyL); R(g, 28, 27, 3, 8, P.navyL);
+    },
+    // La Analista: gafas, moño, chaqueta violeta y una pizarra donde todo cuadra
+    analista(g) {
+      R(g, 0, 0, W, H, P.creamM);
+      R(g, 30, 3, 32, 25, P.coal); R(g, 31, 4, 30, 23, P.navyD);
+      for (let y = 9; y < 27; y += 5) R(g, 31, y, 30, 1, P.navyLL);
+      for (const [x, h] of [[34, 7], [39, 11], [44, 9], [49, 15], [54, 18]]) R(g, x, 26 - h, 3, h, P.cyan);
+      Px.line(g, 33, 18, 41, 13, P.yellow); Px.line(g, 41, 13, 47, 14, P.yellow); Px.line(g, 47, 14, 58, 6, P.yellow);
+      Px.ellipse(g, 15, 5, 4, 4, P.coalDD); Px.ellipse(g, 15, 14, 8, 9, P.coalDD); // moño y pelo
+      Px.ellipse(g, 15, 16, 6, 7, P.skin); R(g, 9, 8, 12, 4, P.coalDD);
+      R(g, 9, 14, 5, 4, P.coal); R(g, 16, 14, 5, 4, P.coal); R(g, 10, 15, 3, 2, P.cyanL); R(g, 17, 15, 3, 2, P.cyanL); R(g, 14, 15, 2, 1, P.coal);
+      R(g, 13, 21, 4, 1, P.coralD);
+      R(g, 4, 26, 23, 14, P.violet); R(g, 12, 25, 7, 5, P.creamL); R(g, 14, 27, 3, 13, P.creamL);
+      Px.line(g, 26, 30, 36, 22, P.skin, 3); Px.line(g, 36, 22, 46, 15, P.woodDD);
+    },
+    // El Fantasma: una foto movida de alguien (o algo) que ya no está. No la firma nadie
+    fantasma(g) {
+      R(g, 0, 0, W, H, P.coalD);
+      for (let x = 0; x < W; x += 16) { R(g, x, 4 + (x % 3) * 3, 14, 36, P.coal); for (let y = 10; y < 32; y += 6) R(g, x + 3 + (y % 4), y, 2, 2, P.coalL); }
+      Px.ellipse(g, 54, 6, 4, 4, P.creamD); ground(g, 35, P.coalL);
+      for (const [dx, c] of [[-7, P.coalL], [-3, P.creamDD], [0, P.creamL]]) {
+        Px.ellipse(g, 32 + dx, 15, 9, 9, c); R(g, 23 + dx, 15, 18, 18, c);
+        for (let i = 0; i < 4; i++) R(g, 23 + dx + i * 5, 33, 3, 3 - (i % 2), c);
+      }
+      R(g, 28, 14, 3, 4, P.coalDD); R(g, 35, 14, 3, 4, P.coalDD); Px.ellipse(g, 33, 22, 2, 2, P.coalDD);
+      for (let i = 0; i < 7; i++) R(g, (i * 23) % 50, 3 + i * 5, 14, 1, i % 2 ? P.creamDD : P.coalDD);
+      R(g, 42, 24, 12, 9, P.coal); R(g, 43, 25, 10, 7, P.creamL); Px.text(g, '?', 48, 32, P.coral, { align: 'center' });
+    },
+    // El Magnate: chistera, monóculo, bigote... y una tienda en la palma de la mano
+    magnate(g) {
+      R(g, 0, 0, W, H, P.wallD); for (let x = 3; x < W; x += 8) R(g, x, 0, 1, H, P.wallM);
+      R(g, 13, 0, 16, 9, P.coalDD); R(g, 13, 6, 16, 2, P.coral); R(g, 9, 9, 24, 2, P.coalDD);
+      Px.ellipse(g, 21, 17, 9, 8, P.skin); R(g, 14, 15, 3, 2, P.coal);
+      Px.circleOutline(g, 27, 16, 3, P.yellow); R(g, 26, 15, 2, 2, P.coal); Px.line(g, 30, 18, 32, 28, P.yellow);
+      R(g, 13, 20, 7, 3, P.creamD); R(g, 22, 20, 7, 3, P.creamD); R(g, 11, 19, 3, 2, P.creamD); R(g, 28, 19, 3, 2, P.creamD); R(g, 19, 24, 5, 1, P.coralD);
+      Px.ellipse(g, 21, 38, 19, 13, P.coalDD); R(g, 16, 26, 10, 14, P.creamL); R(g, 18, 26, 6, 3, P.yellowD);
+      for (let y = 30; y < 40; y += 4) R(g, 20, y, 2, 2, P.yellow);
+      Px.line(g, 36, 34, 46, 30, P.coalDD, 5); R(g, 42, 27, 16, 4, P.skin); // la mano, con la tienda
+      R(g, 44, 14, 14, 13, P.coal); R(g, 45, 18, 12, 9, P.creamL); for (let x = 44; x < 58; x += 4) { R(g, x, 13, 2, 5, P.coral); R(g, x + 2, 13, 2, 5, P.creamL); }
+      R(g, 47, 20, 4, 4, P.cyan); R(g, 53, 20, 3, 7, P.woodD); Px.text(g, '$', 51, 11, P.yellow, { align: 'center' });
+    },
   };
 
   // ---------- Impresión en semitono ----------

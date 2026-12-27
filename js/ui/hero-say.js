@@ -7,7 +7,7 @@
   const S = SN.State, D = SN.Data;
   const GAP = 5;          // segundos mínimos entre globos
   const REPEAT = 35;      // segundos antes de repetir el mismo suceso (salvo los importantes)
-  const IMPORTANT = ['debtPaid', 'gift', 'offer', 'black', 'rescue', 'bravo', 'newMarket', 'kevoGone'];
+  const IMPORTANT = ['debtPaid', 'gift', 'offer', 'black', 'rescue', 'bravo', 'newMarket', 'kevoGone', 'dirty', 'raid', 'home', 'sleep'];
 
   const H = SN.HeroSay = {
     el: null, queue: [], cur: null, wait: 0, last: {}, used: {},
@@ -42,7 +42,7 @@
     },
     // ¿Se puede hablar ahora? (nada de globos en cinemáticas, diálogos ni fuera de la partida)
     free() {
-      return SN.Game.state === 'GAMEPLAY' && !SN.Dialog.active && !(SN.Cine && SN.Cine.running) && !(SN.Bailout && SN.Bailout.active) &&
+      return SN.Game.state === 'GAMEPLAY' && !SN.Dialog.active && !(SN.Cine && (SN.Cine.running || SN.Cine.shot)) && !(SN.Bailout && SN.Bailout.active) &&
         !(SN.Narrative && SN.Narrative.hood) && !(SN.Bankruptcy && SN.Bankruptcy.active);
     },
     clear() { this.queue = []; this.hide(); },
@@ -102,7 +102,13 @@
   E.on('bravo:message', () => H.say('bravo', { chance: 0.35 }));
   E.on('academy:open', () => H.say('bravo'));
   E.on('academy:bought', () => H.say('academy'));
-  E.on('academy:income', () => H.say('income', { chance: 0.4 }));
+  E.on('dirty:intro', () => H.say('dirty'));
+  E.on('casino:round', (r) => { if (r.game !== 'flaco') SN.after(2.5, () => H.say(r.won > r.bet ? 'casinoWin' : 'casinoLoss', { chance: r.won > r.bet ? 0.4 : 0.2 })); });
+  E.on('company:bought', () => H.say('company', { chance: 0.7 }));
+  E.on('home:bought', () => H.say('home'));
+  E.on('raid:done', () => SN.after(5, () => H.say('raid')));
+  E.on('timmy:used', () => H.say('timmyUsed'));
+  E.on('timmy:given', () => H.say('timmyGiven'));
   E.on('shop:new', () => H.say('shopNew', { chance: 0.5 }));
   E.on('rescue:done', () => SN.after(2.5, () => H.say('rescue')));
   E.on('turn:ready', () => {

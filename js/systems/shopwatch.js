@@ -12,7 +12,6 @@
     list() {
       const run = S.run, out = [];
       if (!run) return out;
-      const keep = D.sim.bankruptcyThreshold;
       // Todo vive en la TIENDA (las mejoras se compran a crédito: cuentan si todavía se podrían pagar a tiempo)
       for (const d of D.upgrades) {
         if (!SN.Upgrades.isUnlocked(d.id) || !SN.Upgrades.next(d.id) || !SN.Upgrades.canBuy(d.id).ok) continue;
@@ -24,12 +23,14 @@
       if (it) out.push({ key: `offer:${it.id}`, win: 'shop', kind: 'offer', label: it.name });
       const off = SN.Luck.discount();
       for (const s of D.shop) {
-        if (!run.owned[s.id] && run.capital - Math.round(s.price * (1 - off)) >= keep) out.push({ key: `shop:${s.id}`, win: 'shop', kind: 'shop', label: s.name });
+        if (!run.owned[s.id] && SN.Economy.affords(Math.round(s.price * (1 - off)))) out.push({ key: `shop:${s.id}`, win: 'shop', kind: 'shop', label: s.name });
       }
       for (const id of SN.Luck.goldenToday()) {
         const g = D.luck.golden.find((x) => x.id === id);
-        if (g && !run.owned[id] && run.capital - g.price >= keep) out.push({ key: `gold:${id}:${run.day}`, win: 'shop', kind: 'gold', label: g.name });
+        if (g && !run.owned[id] && SN.Economy.affords(g.price)) out.push({ key: `gold:${id}:${run.day}`, win: 'shop', kind: 'gold', label: g.name });
       }
+      // La casa: la siguiente etapa, con dinero limpio
+      if (SN.Life && SN.Life.canBuyHome().ok) out.push({ key: `home:${run.home + 1}`, win: 'shop', kind: 'home', label: SN.Life.nextHome().name });
       return out;
     },
 

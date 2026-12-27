@@ -89,7 +89,7 @@
         SN.Events.emit('chat:flag', { flag: 'debtPaid' });
       } else {
         SN.FX.confetti(35);
-        await SN.UI.stamp(T('DEUDA SALDADA'), 'green', auto ? T('Se cobró al vencer el plazo') : T('Pagaste {x}', { x: debt.label }), 1.6);
+        await SN.UI.stamp(T('DEUDA SALDADA'), 'green', debt.dirty ? T('Con dinero sucio, al doble: {v}', { v: U.money(debt.dirty) }) : auto ? T('Se cobró al vencer el plazo') : T('Pagaste {x}', { x: debt.label }), 1.6);
         this.addNews({ title: T('Deuda saldada: {x}', { x: debt.label }), tone: 'pos', art: 'sello' });
         SN.Events.emit('chat:flag', { flag: 'paid-' + debt.id });
       }
@@ -110,6 +110,126 @@
       SN.Audio.sfx('coin');
       SN.UI.renderHUD();
       await SN.UI.stamp(T('BONO DE LA APP'), 'green', T('+{v} por usar FUTURO.exe', { v: U.money(bonus) }), 1.4);
+    },
+
+    // ---------- Capítulos ----------
+    // Cinco, repartidos por la escalera (D.chapters): una tarjeta al empezar cada uno
+    async chapter(step) {
+      const c = D.chapters.find((x) => x.step === step), run = S.run;
+      if (!c || !run) return;
+      run.chapters = run.chapters || {};
+      if (run.chapters[c.n]) return;
+      run.chapters[c.n] = true;
+      SN.Audio.sfx('thud');
+      await SN.UI.card(`<div class="ch-n">${T('CAPÍTULO {n}', { n: c.n })}</div><div class="ch-t">${c.name}</div>`, 'daycard chapter', 2.2);
+    },
+
+    // ---------- Dinero sucio ----------
+    // El encapuchado cuenta lo de los dos dineros, regala la lavandería y deja el casino en el escritorio. Hasta
+    // aquí no se ve nada de esto; desde aquí, el dinero de arriba son dos líneas.
+    async dirtyScene() {
+      const run = S.run;
+      if (!run || run.flags.dirtyIntro) return;
+      await this.chapter(D.dirty.step);
+      await this.hoodedScene(story().dirty, { smile: true });
+      run.flags.dirtyIntro = true;
+      // Todo lo que tenías se mancha: el contador se parte en dos
+      const p = SN.UI.posIn(document.getElementById('hud-capital'));
+      SN.Audio.sfx('mud');
+      SN.FX.burst(p.x + p.w / 2, p.y + p.h / 2, { n: 30, colors: [P.orangeDD, P.yellowD, P.coalL], speed: 80 });
+      SN.FX.shake(2, 0.25);
+      SN.UI.renderAll();
+      SN.UI.spot('#hud-capital');
+      await SN.UI.stamp(T('DOS DINEROS'), '', T('Sucio, para apostar · Limpio, para pagar'), 2.6);
+      SN.UI.clearSpot();
+      SN.Desktop.installApps(['casino', 'laundry']);
+      SN.Audio.sfx('unlock');
+      SN.UI.spot('#btn-min');
+      await SN.UI.stamp(T('APPS NUEVAS'), 'cyan', T('En el escritorio (tecla D): BETPLEY y La Lavandería'), 2.6);
+      SN.UI.clearSpot();
+      this.addNews({ title: T('ABRE UNA LAVANDERÍA CON COLA A LAS TRES DE LA MAÑANA'), text: T('Nadie lleva ropa. Todos llevan maletín.'), more: T('El dueño asegura que es por el suavizante.'), tone: 'neu', art: 'tiendanoche' });
+      SN.Events.emit('dirty:intro');
+      SN.Events.emit('chat:flag', { flag: 'dirty' });
+    },
+
+    // La sospecha llegó a 100: entra la Policía Fiscal (de cuerpo entero, por detrás de la mesa y del monitor: la misma
+    // de js/render/officer.js), se lleva parte de lo sucio y precinta el casino y la lavandería.
+    // A la tercera ya no hay precinto: es el final del colapso. Devuelve true si la partida ha terminado aquí.
+    async raidScene() {
+      const run = S.run, O = SN.Officer, Fin = SN.Finale, R = story().raid, Pz = D.finale.police;
+      if (!run || !run.wash.raid) return false;
+      const n = run.wash.raids, last = n >= D.heat.raid.max - 1;
+      const say = async (text, t) => { O.talk = true; try { await Fin.say(Pz.name, text, t); } finally { O.talk = false; } };
+      SN.Windows.close(true);
+      SN.Desk.windowEvent('ambulancia');
+      SN.Audio.setMood('tense');
+      for (let i = 0; i < 3; i++) { SN.Audio.sfx('knock'); SN.FX.shake(2, 0.15); await SN.wait(0.32); }
+      await Fin.say(Pz.name, Pz.knock, 1.8);
+      SN.Audio.sfx('thud');
+      SN.FX.shake(3, 0.3);
+      SN.Hero.catDo('arch', 2.4, 'hiss');
+      O.reset();
+      O.occlude(['cascos', 'trofeo', 'pleyzeta']);
+      await O.enter(25, 70);
+      O.prop = 'list';
+      if (last) {
+        await say(R.last, 2.6);
+        O.prop = null;
+        run.wash.raid = false;
+        await Fin.collapse();
+        return true;
+      }
+      await say(R.why[Math.min(n, R.why.length - 1)], 2.6);
+      if (SN.Academy.has('abogado')) await Fin.say(D.academy.guru.name, R.lawyer, 2.2);
+      else await Fin.say(Pz.me, R.me, 2);
+      O.prop = null;
+      // Se lleva la bolsa: los billetes salen del monitor y caen en su caja
+      O.box = true;
+      const p = SN.UI.posIn(document.getElementById('hud-capital'));
+      SN.FX.coins(p.x + 30, p.y + 10, 16, 1.6);
+      SN.Audio.sfx('cash');
+      O.loot = O.cash();
+      const taken = SN.Life.raid();
+      SN.UI.renderAll();
+      await SN.UI.stamp(T('REDADA'), 'coral', T('Se llevan {v} · Precintado {n} turnos', { v: U.money(taken), n: run.wash.sealed }), 2.4);
+      if (run.wash.raids >= D.heat.raid.max - 1) await say(R.warn, 2.4);
+      await O.leave(110);
+      O.reset();
+      SN.Audio.setMood('normal');
+      this.addNews(Object.assign({}, R.news));
+      return false;
+    },
+
+    // El estrés llegó a 100: todo a negro, ronquidos y un turno menos
+    async sleepScene() {
+      const st = story().sleep;
+      SN.Windows.close(true);
+      SN.Audio.setMood('silent');
+      SN.Audio.sfx('snore');
+      SN.after(1.4, () => SN.Audio.sfx('snore'));
+      await SN.Finale.black([{ text: st[0] }, { text: st[1], color: P.coral }], 3.2);
+      SN.Cine.setShot(null);
+      SN.Audio.setMood('normal');
+      SN.HeroSay.say('sleep');
+    },
+
+    // La mañana: lo que ha traído la noche (el sorteo de El Flaco y el cuadro de la subasta), en una sola tarjeta
+    morning: [],
+    async morningScene() {
+      const rows = this.morning.splice(0);
+      if (!rows.length || !S.run) return;
+      const won = rows.reduce((s, r) => s + r.clean, 0);
+      const digits = (num, hit) => num.split('').map((c, i) => `<i class="${i >= num.length - hit ? 'hit' : ''}">${c}</i>`).join('');
+      const html = rows.map((r) => (r.kind === 'draw'
+        ? `<div class="mn-r" data-nokw><b class="mn-n">${T('Sorteo de El Flaco')}</b><span class="mn-win">${digits(r.win, 4)}</span><span class="mn-tk">${r.tickets.map((t) => `<em>${digits(t.num, t.hit)}</em>`).join('')}</span><b class="mn-v ${r.clean ? 'up' : ''}">${r.clean ? U.money(r.clean, { sign: true }) : T('Nada')}</b></div>`
+        : `<div class="mn-r" data-nokw><b class="mn-n">${T('Subasta de arte')}</b><span class="mn-art" data-k="${r.art.k}"></span><span class="mn-tk">${r.art.name}<br>×${r.k}</span><b class="mn-v ${r.k >= 1 ? 'up' : 'down'}">${U.money(r.clean, { sign: true })}</b></div>`)).join('');
+      const big = won >= 0.3 * SN.Economy.ref();
+      SN.Audio.sfx(big ? 'jackpot' : won ? 'cash' : 'near');
+      if (big) { SN.FX.confetti(70); SN.FX.flash(P.yellowL, 0.3, 0.4); SN.Hands.celebrate(true); SN.Desk.flashGlow(P.yellow, 1.6); }
+      const done = SN.UI.card(`<div class="d1">${T('ESTA NOCHE')}</div>${html}`, 'daycard morning', 3.4);
+      const el = document.querySelector('.daycard.morning');
+      if (el) el.querySelectorAll('.mn-art').forEach((x) => x.appendChild(SN.LaundryArt.node(+x.dataset.k)));
+      await done;
     },
 
     // Cuenta en pantalla lo que devuelve SN.Unlocks.check() o la compra de un objeto clave
@@ -152,6 +272,7 @@
       SN.Audio.sfx('unlock');
       await SN.UI.stamp(T('REGALO: {x}', { x: up.name.toLocaleUpperCase(SN.I18n.lang) }), 'coral', T('Deuda: {v} · {n} días', { v: debt, n: days }), 2.2);
       if (st.id === 'regalo4') await this.teaser();
+      if (st.id === D.dirty.step) await this.dirtyScene();
       this.addNews({ title: T('Un "regalo": {x}. Y una deuda de {v}', { x: up.name, v: debt }), tone: 'neg', art: 'documento' });
       S.checkpoint(this.stepLabel(st));
       SN.Events.emit('chat:flag', { flag: st.id });
@@ -178,6 +299,7 @@
     // Objeto clave comprado con la oferta de FUTURO.exe: te endeudas y se abre un mercado negro
     async onItem(ev) {
       const it = ev.item, def = D.marketById(it.market);
+      await this.chapter(ev.step.id);
       SN.Audio.sfx('pay');
       SN.Hands.celebrate();
       SN.FX.confetti(30);
@@ -292,16 +414,22 @@
     if (run.darkness >= 3 && run.turn === 2 && Math.random() < 0.18) { SN.Desk.windowEvent('encapuchado'); return; }
     if (Math.random() < 0.22) SN.Desk.windowEvent(U.pick(run.darkness >= 2 ? ['cuervo', 'lluvia', 'ambulancia', 'cuervo'] : ['cuervo', 'dron', 'ambulancia', 'fuegos']));
   });
+  // (el dominó, los rivales y tus filtraciones no están escritos de antemano: la noticia lleva los datos de su evento)
+  const defOf = (e) => (e && (e.domino || e.mine || /^rival-/.test(e.id)) ? { id: e.id, kind: e.kind, trend: e.trend, tone: e.tone, more: e.more, yes: e.yes, no: e.no, yesText: e.yesText, noText: e.noText } : undefined);
   SN.Events.on('market:event', ({ market, event }) => {
-    N.addNews({ title: event.title, text: event.text, tone: event.tone, market, art: event.art, ev: event.id, kind: event.kind });
+    N.addNews({ title: event.title, text: event.text, tone: event.tone, market, art: event.art, ev: event.id, kind: event.kind, def: defOf(event) });
   });
   SN.Events.on('market:event-resolved', (n) => {
-    N.addNews({ title: n.text, tone: n.tone, market: n.market, art: n.art, ev: n.e && n.e.id, kind: 'result' });
+    N.addNews({ title: n.text, tone: n.tone, market: n.market, art: n.art, ev: n.e && n.e.id, kind: 'result', def: defOf(n.e) });
   });
   SN.Events.on('debt:paid', ({ auto, debt }) => {
     N.pending.unshift(() => N.onDebtPaid(auto, debt));
   });
   SN.Events.on('debt:defaulted', () => N.addNews({ title: T('Plazo vencido. Embargo.'), tone: 'neg', art: 'documento' }));
+  SN.Events.on('rival:news', (n) => N.addNews(n));
+  // Lo que pasa de noche se cuenta por la mañana (morningScene)
+  SN.Events.on('casino:draw', (r) => N.morning.push({ kind: 'draw', win: r.win, tickets: r.tickets, clean: r.won }));
+  SN.Events.on('laundry:auction', (r) => N.morning.push({ kind: 'art', art: r.art, k: r.k, clean: r.clean }));
   // La revelación: después de que "Kevo [PAGADO]" te escriba, el encapuchado te cuenta qué cobró
   SN.Events.on('kevo:done', ({ id }) => {
     if (id === 'pagado' && S.run && !S.run.storySeen.kevoPaid) {

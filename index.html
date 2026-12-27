@@ -53,11 +53,12 @@
             </header>
             <div id="hud">
               <div id="hud-capital" class="hud-box" title="Tu dinero">
-                <span class="coin"></span><span id="capital" class="big">$100</span>
+                <span class="coin"></span><small class="tm-l">Sucio</small><span id="capital" class="big">$100</span>
+                <span class="drop"></span><small class="tm-l">Limpio</small><span id="clean">$0</span>
               </div>
               <div id="hud-goal" class="hud-box">
                 <div class="goal-top"><span id="goal-title" class="lbl">Deuda</span><span id="goal-text"></span></div>
-                <div class="bar"><i id="goal-fill"></i></div>
+                <div class="bar"><i id="goal-fill"></i><i id="goal-dirty"></i></div>
                 <button id="btn-pay" class="btn btn-yellow hidden">¡Pagar deuda!</button>
                 <button id="btn-item" class="btn btn-cyan hidden">Ver oferta</button>
               </div>
@@ -68,6 +69,11 @@
               <div id="finale" class="hidden"></div>
               <aside id="sidebar">
                 <div id="markets"></div>
+                <!-- Sospecha y estrés: aparecen con el dinero sucio (js/systems/life.js) -->
+                <div id="meters" class="hidden">
+                  <button id="mt-heat" class="mt"><i class="ico"></i><span class="mbar"><b></b></span></button>
+                  <button id="mt-stress" class="mt"><i class="ico"></i><span class="mbar"><b></b></span></button>
+                </div>
                 <div id="nav">
                   <button id="nav-news" class="nav-btn"><i class="ico ico-news"></i>Noticias<b id="news-badge" class="badge hidden"></b><kbd>N</kbd></button>
                   <button id="nav-shop" class="nav-btn"><i class="ico ico-shop"></i>Tienda<b id="shop-badge" class="badge hidden"></b><kbd>T</kbd></button>
@@ -90,6 +96,8 @@
                     <div class="quick">
                       <button data-frac="0.25">25%</button><button data-frac="0.5">50%</button><button data-frac="1">Todo</button>
                     </div>
+                    <!-- Sin dinero sucio para apostar, pero con limpio: se puede meter (js/systems/economy.js, soil) -->
+                    <button id="btn-soil" class="btn btn-yellow hidden"><span></span><kbd>R</kbd></button>
                   </div>
                   <div id="lev-box">
                     <div class="row-lbl"><span>Multiplica</span><kbd>1-4</kbd></div>
@@ -164,6 +172,8 @@
   <script src="js/data/luck.js"></script>
   <script src="js/data/cipher.js"></script>
   <script src="js/data/academy.js"></script>
+  <script src="js/data/laundry.js"></script>
+  <script src="js/data/casino.js"></script>
   <script src="js/data/story.js"></script>
   <script src="js/data/chat.js"></script>
   <script src="js/data/music.js"></script>
@@ -173,6 +183,11 @@
   <!-- Sistemas -->
   <script src="js/systems/economy.js"></script>
   <script src="js/systems/academy.js"></script>
+  <!-- (antes que las deudas: lo que cobras por la mañana llega antes que el cobrador) -->
+  <script src="js/systems/laundry.js"></script>
+  <script src="js/systems/casino.js"></script>
+  <script src="js/systems/life.js"></script>
+  <script src="js/systems/world.js"></script>
   <script src="js/systems/time.js"></script>
   <script src="js/systems/debt.js"></script>
   <script src="js/systems/market-sim.js"></script>
@@ -199,12 +214,16 @@
   <script src="js/render/characters.js"></script>
   <script src="js/render/bailout.js"></script>
   <script src="js/render/officer.js"></script>
+  <script src="js/render/casino-art.js"></script>
+  <script src="js/render/laundry-art.js"></script>
   <!-- Interfaz del monitor -->
   <script src="js/ui/keywords.js"></script>
   <script src="js/ui/dialog.js"></script>
   <script src="js/ui/windows.js"></script>
   <script src="js/ui/ui.js"></script>
   <script src="js/ui/desktop.js"></script>
+  <script src="js/ui/casino.js"></script>
+  <script src="js/ui/laundry.js"></script>
   <script src="js/ui/hero-say.js"></script>
   <!-- Secuencias -->
   <script src="js/systems/tutorial.js"></script>

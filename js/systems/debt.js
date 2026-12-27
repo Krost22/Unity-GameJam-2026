@@ -1,6 +1,8 @@
 // DebtManager: la deuda activa (solo hay una a la vez), su plazo, el pago y el vencimiento.
 // La primera es la Pleyzeta; después llegan los "regalos" del encapuchado y las ofertas de FUTURO.exe
 // (ver js/data/progression.js). Todas funcionan igual: si vence el plazo y no te alcanza, embargo.
+// Desde que hay dos dineros se pagan con el LIMPIO. Si vence el plazo y no te llega, el cobrador completa lo
+// que falta con dinero sucio... que para él vale la mitad (D.dirty.collector).
 (function (SN) {
   'use strict';
   const S = SN.State, D = SN.Data;
@@ -11,7 +13,15 @@
     active() { const d = S.run && S.run.debt; return !!d && !d.paid; },
     get amount() { return this.active() ? S.run.debt.amount : 0; },
     daysLeft() { return this.active() ? Math.max(0, S.run.debt.deadlineDay - S.run.day + 1) : 0; },
-    canPay() { return this.active() && !S.run.position && S.run.capital >= S.run.debt.amount; },
+    canPay() { return this.active() && !S.run.position && SN.Economy.wallet >= S.run.debt.amount; },
+    // Dinero sucio que se llevaría el cobrador para completar el pago al vencer el plazo (0: no hace falta o
+    // todavía no hay dos dineros; Infinity: ni así alcanza)
+    dirtyCost() {
+      const d = S.run.debt, E = SN.Economy;
+      if (!this.active() || !E.dual || E.clean >= d.amount) return 0;
+      const cost = (d.amount - E.clean) * D.dirty.collector;
+      return cost <= E.capital ? cost : Infinity;
+    },
 
     // Turnos que quedan para operar antes de que venza el plazo
     turnsLeft() {
@@ -27,7 +37,9 @@
       const run = S.run, d = run.debt;
       if (!this.active() || d.defaulted || run.position) return false;
       const cap = SN.Trading.bestCap(), goal = d.amount + extra;
-      let c = run.capital;
+      let c = SN.Economy.total();
+      // Con el casino abierto siempre queda una bala: mientras un pleno en la ruleta pueda salvarte, no se acaba
+      if (!extra && SN.Casino && c + SN.Casino.lastHope() >= goal) return false;
       for (let n = this.turnsLeft(); n > 0 && c < goal; n--) c += Math.min(c * (D.sim.maxTurnGrowth - 1), cap);
       return c < goal;
     },
@@ -60,16 +72,30 @@
     pay(auto) {
       if (!this.canPay()) return false;
       const d = S.run.debt;
-      SN.Economy.spend(d.amount, 'debt');
+      SN.Economy.pay(d.amount, 'debt');
+      this.settle(d, auto);
+      return true;
+    },
+    // El plazo vence y no hay limpio suficiente: el cobrador coge todo el limpio y completa con sucio, al doble
+    payDirty() {
+      const d = S.run.debt, cost = this.dirtyCost();
+      if (!cost || cost === Infinity) return false;
+      SN.Economy.spendClean(SN.Economy.clean, 'debt');
+      SN.Economy.spend(cost, 'debt');
+      d.dirty = cost;
+      this.settle(d, true);
+      return true;
+    },
+    // Deuda saldada: el bono queda pendiente hasta que lo entregue el encapuchado
+    settle(d, auto) {
       d.paid = true;
       d.paidDay = S.run.day;
       if (d.id === 'pleyzeta') S.run.flags.debtPaid = true;
       // Bono por usar la app: nunca te quedas a cero al saldar una deuda. No llega todavía: lo entrega
       // el encapuchado en su escena (giveBonus, desde js/systems/narrative.js)
-      d.bonus = D.payBonusFor(d.amount, SN.Unlocks.nextDebtAmount(), S.run.capital);
+      d.bonus = D.payBonusFor(d.amount, SN.Unlocks.nextDebtAmount(), SN.Economy.total());
       d.bonusPending = true;
       SN.Events.emit('debt:paid', { auto: !!auto, amount: d.amount, debt: d, bonus: d.bonus });
-      return true;
     },
 
     // El encapuchado entrega el bono de una deuda saldada: ahora sí se suma al dinero
@@ -92,14 +118,15 @@
     },
   };
 
-  // Al empezar un día después del plazo: si te alcanza se cobra sola; si no, embargo
+  // Al empezar un día después del plazo: si te alcanza se cobra sola (con el sucio al doble, si hace falta);
+  // si no, embargo
   SN.Events.on('day:changed', ({ day }) => {
     const debt = S.run.debt;
     if (!debt || debt.paid || debt.defaulted || day <= debt.deadlineDay) return;
-    if (S.run.capital >= debt.amount) SN.Debt.pay(true);
-    else {
+    if (SN.Debt.canPay()) SN.Debt.pay(true);
+    else if (!SN.Debt.payDirty()) {
       debt.defaulted = true;
-      SN.Events.emit('debt:defaulted', { amount: debt.amount, seized: S.run.capital, debt });
+      SN.Events.emit('debt:defaulted', { amount: debt.amount, seized: SN.Economy.total(), debt });
     }
   });
 })(window.SN);

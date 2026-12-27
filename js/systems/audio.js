@@ -317,6 +317,42 @@
     bigButton: () => { tone({ type: 'sine', f0: 220, f1: 70, dur: 0.18, vol: 0.32 }); noise({ dur: 0.05, vol: 0.14, filter: 'highpass', f0: 2200, at: 0.02 }); },
     // Colgar: tres pitidos
     hangup: () => { for (let i = 0; i < 3; i++) tone({ type: 'sine', f0: 620, dur: 0.16, vol: 0.04, at: i * 0.3 }); },
+    // ---------- Dinero sucio y La Lavandería (js/ui/laundry.js) ----------
+    // Burbujas: la lavadora ha soltado dinero limpio
+    bubble: () => { const K = keyNow(); [0, 2, 3, 4].forEach((g, i) => { const f = deg(K, g, 1); tone({ type: 'sine', f0: f, f1: f * 1.6, dur: 0.07, vol: 0.06, at: i * 0.055 }); }); },
+    // Barro: dinero limpio que se ensucia
+    mud: () => { noise({ dur: 0.18, vol: 0.2, filter: 'lowpass', f0: 900, f1: 160 }); tone({ type: 'sine', f0: 220, f1: 70, dur: 0.16, vol: 0.22 }); tone({ type: 'sine', f0: 170, f1: 60, dur: 0.12, vol: 0.14, at: 0.11 }); },
+    // Vueltas del tambor
+    drum: () => { noise({ dur: 0.35, vol: 0.05, filter: 'bandpass', f0: 420, f1: 700, q: 2, attack: 0.12 }); tone({ type: 'sine', f0: 70, f1: 90, dur: 0.3, vol: 0.08, attack: 0.1 }); },
+    // ---------- BETPLEY (js/ui/casino.js) ----------
+    chip: () => { for (let i = 0; i < 2; i++) { noise({ dur: 0.018, vol: 0.12, filter: 'highpass', f0: 3800, at: i * 0.045 }); tone({ type: 'sine', f0: 2300 - i * 350, dur: 0.04, vol: 0.05, at: i * 0.045 }); } },
+    // La bola choca con un tope o con una casilla
+    ball: ({ k = 1 } = {}) => { noise({ dur: 0.02, vol: 0.12 * k, filter: 'bandpass', f0: 3200, q: 3 }); tone({ type: 'triangle', f0: 1500 + Math.random() * 500, dur: 0.03, vol: 0.05 * k }); },
+    lever: () => { noise({ dur: 0.12, vol: 0.12, filter: 'bandpass', f0: 700, f1: 1600, q: 2 }); tone({ type: 'sine', f0: 130, f1: 60, dur: 0.16, vol: 0.3, at: 0.08 }); },
+    reel: ({ i = 0 } = {}) => { const K = keyNow(); noise({ dur: 0.05, vol: 0.16, filter: 'lowpass', f0: 1500 }); tone({ type: 'sine', f0: 170, f1: 90, dur: 0.1, vol: 0.24 }); pluck(deg(K, i * 2, 1), { vol: 0.05, dur: 0.12 }); },
+    // Casi: una nota que se queda esperando... y se cae
+    near: () => { const K = keyNow(); [4, 3].forEach((g, i) => { const f = deg(K, g, 0); tone({ type: 'square', f0: f, f1: semi(f, i ? -5 : 0), dur: i ? 0.4 : 0.16, vol: 0.03, at: i * 0.18 }); }); },
+    jackpot: () => {
+      const K = keyNow();
+      for (let r = 0; r < 3; r++) [0, 2, 4, 5, 7].forEach((g, i) => { const at = r * 0.42 + i * 0.075; pluck(deg(K, g, 1), { vol: 0.06, dur: 0.14, at }); bell(deg(K, g, 2), { vol: 0.03, dur: 0.14, at }); });
+      for (let i = 0; i < 16; i++) SFX.coinAt(0.2 + i * 0.08);
+      noise({ dur: 1.6, vol: 0.09, filter: 'bandpass', f0: 900, f1: 1500, q: 0.6, attack: 0.25 });
+    },
+    // El Pollo Evasor: salto, cacareo, claxon y derrape
+    hop: () => tone({ type: 'sine', f0: 320, f1: 760, dur: 0.1, vol: 0.12 }),
+    cluck: () => { for (let i = 0; i < 2; i++) { tone({ type: 'square', f0: 620 + i * 160, f1: 430, dur: 0.07, vol: 0.035, at: i * 0.1 }); noise({ dur: 0.04, vol: 0.05, filter: 'bandpass', f0: 1800, q: 2, at: i * 0.1 }); } },
+    // El timbre de la bici de Timmy, y el gato cuando le acaricias
+    bell: () => { for (const at of [0, 0.16]) for (const f of [1960, 2940]) tone({ type: 'sine', f0: f, dur: 0.5, vol: 0.05, at }); },
+    purr: () => { for (let i = 0; i < 9; i++) noise({ dur: 0.05, vol: 0.07, filter: 'lowpass', f0: 210, at: i * 0.075 }); },
+    horn: () => { for (const f of [392, 494]) tone({ type: 'sawtooth', f0: f, dur: 0.38, vol: 0.035, attack: 0.02 }); },
+    skid: () => { noise({ dur: 0.45, vol: 0.14, filter: 'bandpass', f0: 2600, f1: 1100, q: 5 }); },
+    // El Jet: motores que cogen fuerza, y el "adiós"
+    engine: ({ dur = 1.6 } = {}) => { noise({ dur, vol: 0.12, filter: 'lowpass', f0: 240, f1: 1900, attack: dur * 0.6 }); tone({ type: 'sawtooth', f0: 55, f1: 165, dur, vol: 0.022, attack: dur * 0.6 }); },
+    hum: ({ k = 0 } = {}) => { noise({ dur: 0.3, vol: 0.035 + k * 0.03, filter: 'bandpass', f0: 500 + k * 900, q: 0.8, attack: 0.1 }); },
+    gone: () => { tone({ type: 'sine', f0: 1500, f1: 110, dur: 0.9, vol: 0.09 }); noise({ dur: 0.7, vol: 0.28, filter: 'lowpass', f0: 1800, f1: 90, at: 0.04 }); tone({ type: 'sine', f0: 110, f1: 34, dur: 0.6, vol: 0.42, at: 0.04 }); },
+    // Rascar
+    scratch: () => noise({ dur: 0.05, vol: 0.07, filter: 'bandpass', f0: 2200 + Math.random() * 900, q: 1.2 }),
+    snore: () => { tone({ type: 'sawtooth', f0: 82, f1: 64, dur: 0.7, vol: 0.05, attack: 0.3 }); noise({ dur: 0.8, vol: 0.05, filter: 'bandpass', f0: 420, f1: 260, q: 2, attack: 0.35 }); },
     cheer: () => {
       const K = keyNow();
       [2, 3, 4].forEach((g, i) => pluck(deg(K, g, 2), { vol: 0.055, dur: 0.12, at: i * 0.07 }));

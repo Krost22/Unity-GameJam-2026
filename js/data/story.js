@@ -84,6 +84,23 @@
       darkNews: ['¿Lees las noticias? No te preocupes por eso.', 'El dinero no sale de la nada. Pero eso no es asunto tuyo.'],
       goal100000: ['Trescientos mil. Ya casi estás listo.', 'Pronto tendrás que decidir de qué lado del mercado estás.'],
     },
+    // ---------- Dinero sucio (desde el tercer regalo; js/systems/narrative.js) ----------
+    dirty: [
+      'Ah, una cosa. Todo ese dinero tuyo... está sucio.',
+      'Vale para apostar. Pero fuera nadie lo quiere: ni deudas, ni tiendas, ni caseros. Solo aceptan dinero LIMPIO.',
+      'Por eso te regalo una lavandería. De las de verdad. Con burbujas.',
+      '¿Tienes prisa? Te he instalado un casino. El dinero entra sucio y sale limpio... cuando sale.',
+    ],
+    // La redada (sospecha a 100). why: una por visita; lawyer: si tienes el abogado de Bravo
+    raid: {
+      why: ['Su lavandería factura más que el aeropuerto.', 'Otra vez usted. Según esto, ayer lavó cuatro mil calcetines.'],
+      me: 'Es que aquí... la gente suda mucho.',
+      lawyer: 'Mi cliente no ha dicho nada. Y cobra por no decirlo.',
+      warn: 'La próxima vez no traigo precinto. Traigo esposas.',
+      last: 'Se acabó. Queda usted detenido. Por limpio.',
+      news: { title: 'REDADA EN UNA LAVANDERÍA QUE NO TENÍA ROPA', text: 'La policía encontró billetes tendidos al sol.', more: 'El dueño dice que son servilletas. Las servilletas tienen números de serie.', tone: 'neg', art: 'redada' },
+    },
+    sleep: ['Te has dormido encima del teclado.', 'Has perdido un turno.'],
     // Bono por usar la app: el encapuchado, al saldar cada deuda. {bonus}
     payBonus: [
       'Pagas lo que debes. Eso me gusta. Toma {bonus}: un bono por usar la app.',
@@ -234,8 +251,16 @@
       cipher: ['¿Qué es este símbolo...?', 'Otra letra. Esto dice algo.', 'Lo estoy entendiendo...', 'Alguien quiere que lo lea.'],
       kevo: ['Kevo me escribe.', 'Kevo otra vez...', '¿Qué querrá Kevo ahora?'],
       bravo: ['¿Quién es este tío?', 'Tres Lambos... alquilados.', 'Mentalidad de tiburón, dice.'],
-      academy: ['Ya está. Ahora soy un emprendedor.', 'Bravo dice que esto se paga solo. Ojalá.'],
-      income: ['La limonada da dinero. ¿Quién lo diría?', 'Dinero mientras duermo. Bueno, yo no duermo.'],
+      academy: ['Ya está. Ahora sé trucos.', 'Bravo dice que esto se paga solo. Ojalá.'],
+      dirty: ['¿Sucio? Si lo he ganado yo.', 'Una lavandería. Claro. Lo normal.', 'Limpio, sucio... Antes solo era dinero.'],
+      casinoWin: ['¡Toma! La casa hoy paga.', 'Limpio, limpio. Como mi conciencia.', 'Una más. Que estoy en racha.'],
+      casinoLoss: ['Estaba a punto de salir. Seguro.', 'La casa siempre gana. ¿Quién es la casa?', 'Era dinero sucio. No cuenta. ¿No?'],
+      company: ['Soy empresario. Mamá estaría orgullosa.', 'Ya no apuesto en el mercado. El mercado es mío.'],
+      raid: ['Eran servilletas. ¡Servilletas!', 'No tiemblo. Es el teclado, que vibra.'],
+      home: ['Adiós, humedades. Hasta siempre, Rita.', 'Huele a pintura. Y a deuda.', 'Mira qué vistas. ¿Quién necesita vecinos?'],
+      sleep: ['He soñado con velas. Todas rojas.', '¿Qué hora es? ¿Qué DÍA es?'],
+      timmyUsed: ['Se lo devuelvo mañana. Se lo devuelvo.', 'Es un niño. No se va a enterar.'],
+      timmyGiven: ['Algo bueno he hecho hoy.', 'Que alguien de aquí tenga una bici.'],
       shopNew: ['Me llega para algo... Tentador.', 'Podría permitírmelo...', 'Un caprichito. Me lo merezco.'],
       rescue: ['Soy un banco. Un banco sistémico.', 'Me ha rescatado el presidente. Con el dinero de todos.', 'Demasiado grande para caer. Con una consola a plazos.'],
       night: ['Debería dormir. Una más y lo dejo.', 'Otra noche sin dormir...', 'Las velas no duermen. Yo tampoco.'],
