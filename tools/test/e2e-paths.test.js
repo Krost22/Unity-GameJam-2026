@@ -179,23 +179,23 @@ const PROFILE = JSON.stringify({ introSeen: true, tutorialDone: true, tutorialV:
     ok(await ev('!!document.querySelector(".sh-nb[data-cat=academia]")'), 'la Academia sale como categoría de la Tienda');
     await ev('document.querySelector(".sh-nb[data-cat=academia]").click(); true');
     await b.sleep(400);
-    ok(await ev('document.querySelectorAll(".ac-n").length') === 12 && await ev('SN.Windows.win.classList.contains("big")'), 'la Academia (desde la Tienda) enseña el árbol (12 nodos) en grande');
+    ok(await ev('document.querySelectorAll(".ac-n").length') === 9 && await ev('SN.Windows.win.classList.contains("big")'), 'la Academia (desde la Tienda) enseña el árbol (9 nodos) en grande');
     let viewsOk = true;
-    for (const [v, n] of [['negocios', 5], ['trading', 4], ['contactos', 3], ['arbol', 12]]) {
+    for (const [v, n] of [['casino', 3], ['trading', 3], ['contactos', 3], ['arbol', 9]]) {
       await ev(`document.querySelector(".ac-nb[data-view=${v}]").click(); true`);
       await b.sleep(150);
       if (await ev('document.querySelectorAll(".ac-n").length') !== n) viewsOk = false;
     }
-    ok(viewsOk, 'la navegación lateral filtra las ramas (Negocios, Trading, Contactos, Árbol)');
+    ok(viewsOk, 'la navegación lateral filtra las ramas (Casino, Trading, Contactos, Árbol)');
     await ev('document.querySelector(".ac-n[data-node=tiburon]").click(); true');
     await b.sleep(150);
     ok(await ev('document.querySelector(".ac-dn").textContent.includes("tiburón")'), 'elegir un nodo actualiza el detalle');
-    await ev('document.querySelector(".ac-n[data-node=limonada]").click(); true');
+    await ev('document.querySelector(".ac-n[data-node=tiburon]").click(); true');
     await b.sleep(200);
     await ev('document.querySelector(".ac-buy").click(); true');
     await b.sleep(300);
-    ok(await ev('SN.Academy.has("limonada")'), 'se compra el puesto de limonada en la Academia');
-    ok(await ev('document.querySelector(".ac-n[data-node=limonada]").classList.contains("own") && document.querySelector(".ac-prog em").textContent.trim() === "1 / 6"'), 'el nodo sale comprado y el progreso sube (1 / 6)');
+    ok(await ev('SN.Academy.has("tiburon")'), 'se compra la Mentalidad de tiburón en la Academia');
+    ok(await ev('document.querySelector(".ac-n[data-node=tiburon]").classList.contains("own") && document.querySelector(".ac-prog em").textContent.trim() === "1 / 9"'), 'el nodo sale comprado y el progreso sube (1 / 9)');
     await shot('p6-academia');
     await ev('SN.Windows.close(); true');
     await b.sleep(300);

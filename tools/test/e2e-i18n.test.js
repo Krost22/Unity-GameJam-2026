@@ -169,6 +169,46 @@ const ALLOW = /Español|SALDO NEGRO|Pleyzeta|PLEYZETA|Trompa|Bravo Fines|Kevo|R�
       await shot(`${lang}-6-escritorio`);
       for (let i = 0; i < 5 && await ev('SN.Desktop.open'); i++) await b.key('Escape');
       await b.sleep(300);
+      // Con las deudas grandes: los dos dineros, BETPLEY, La Lavandería y la casa
+      await ev(`(() => { const run = SN.State.run; run.capital = 60000; run.clean = 12000;
+        Object.assign(run.flags, { debtPaid: true, academy: true, bravoQueued: true, dirty: true, dirtyIntro: true });
+        for (const id of ['tecno', 'negocios', 'salud_negro', 'tecno_negro']) run.markets[id].unlocked = true;
+        run.step = SN.Unlocks.index('moto'); run.stepOpen = true; run.day = 26; run.heat = 60; run.stress = 80; run.debt = { id: 'moto', kind: 'item', label: SN.T('la Pleyzeta'), amount: 36000, start: 25, deadlineDay: 33, paid: false, defaulted: false };
+        SN.Laundry.gift('negocios'); SN.Laundry.st().cos.salud = { lv: 2, paid: 9000, day: 20 }; SN.Laundry.st().cos.tecno = { lv: 4, paid: 90000, day: 20 }; SN.Laundry.st().basket = 5200;
+        SN.UI.renderAll(); SN.Desktop.renderIcons(); return true; })()`);
+      await b.sleep(300);
+      const look = async (what, sel) => {
+        const l = await leftovers();
+        ok(!l.length, `${what} sin español` + (l.length ? ': ' + l.join(' | ') : ''));
+        await fits(what, sel);
+      };
+      await look('los dos dineros', '#app');
+      await ev('document.getElementById("nav-shop").click(); true');
+      await wait('SN.Windows.current === "shop"', 3000);
+      for (const cat of ['casa', 'academia']) {
+        await ev(`document.querySelector('.sh-nb[data-cat="${cat}"]')?.click(); true`);
+        await b.sleep(250);
+        await look(`tienda (${cat})`, '#layer-windows');
+        await shot(`${lang}-7-${cat}`);
+      }
+      await ev('SN.Windows.close(); SN.Desktop.minimize(); true');
+      await wait('SN.Desktop.open', 3000);
+      await ev('SN.Desktop.launch("casino"); true'); await b.sleep(500);
+      for (const g of ['ruleta', 'slot', 'loto', 'pollo', 'jet']) {
+        await ev(`document.querySelector('.cz-g[data-g="${g}"]').click(); true`); await b.sleep(250);
+        await look(`BETPLEY (${g})`, '.cz');
+        await shot(`${lang}-8-${g}`);
+        if (g === 'loto') { await ev('document.querySelector(".lt-tabs button:nth-child(2)").click(); true'); await b.sleep(250); await look('BETPLEY (sorteo)', '.cz'); await shot(`${lang}-8-sorteo`); }
+      }
+      await b.key('Escape'); await b.sleep(300);
+      await ev('SN.Desktop.launch("laundry"); true'); await b.sleep(500);
+      for (const n of [1, 2]) {
+        await ev(`document.querySelector('.lv-tabs button:nth-child(${n})').click(); true`); await b.sleep(250);
+        await look(`La Lavandería (${n})`, '.lv');
+        await shot(`${lang}-9-lavanderia${n}`);
+      }
+      for (let i = 0; i < 5 && await ev('SN.Desktop.open'); i++) await b.key('Escape');
+      await b.sleep(200);
     }
     // Cambiar de idioma desde Ajustes en mitad de una partida: recarga en el idioma nuevo y sus textos se pasan
     console.log('-- cambio de idioma con una partida guardada --');

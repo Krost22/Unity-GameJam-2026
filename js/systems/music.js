@@ -102,6 +102,7 @@
     const Dg = SN.Dialog, W = SN.Windows;
     const bravo = (Dg && Dg.active && Dg.opts && (Dg.opts.voice === 'bravo' || Dg.opts.portrait === 'bravo')) || (W && W.current === 'upgrades');
     if (bravo) return 'bravo';
+    if (SN.CasinoUI && SN.CasinoUI.w) return 'lucky'; // BETPLEY
     if (winning(t)) return 'win';
     const run = S.run;
     const def = run && SN.Data.marketById(run.selected);

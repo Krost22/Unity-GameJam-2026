@@ -75,6 +75,7 @@
         b.querySelector('i').appendChild(SN.Sprites.node(gm.icon, 1));
         b.addEventListener('click', () => this.go(gm.id));
         q('.cz-menu').appendChild(b);
+        U.fit(b.querySelector('span'), 40, ['fit1']);
       });
       K().chips().forEach((v, i) => {
         const b = U.el('button', 'cz-chip', `<i></i><span></span>`);
@@ -716,6 +717,7 @@
       const layer = A.plata(SW, SH);
       this.tk = { r, layer, g: Px.ctx(layer), open: Array(9).fill(0), done: false, in: 0, serial: U.randi(100000, 999999) };
       // (se puede rascar ya: `playing` solo bloquea el resto de la ventana)
+      C.render(); // con el boleto en la mesa se enciende RASCAR TODO
       return true;
     },
     // Rascar: borra un círculo; una casilla está abierta cuando falta más de la mitad de su plata

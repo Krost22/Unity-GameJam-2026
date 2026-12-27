@@ -103,6 +103,7 @@
       if (this.tab === 'empresas') {
         D.companies.forEach((c) => box.appendChild(this.card(c.id)));
         box.querySelectorAll('.nm').forEach((el) => { if (!/[ \u00AD]/.test(el.textContent)) U.fit(el, el.parentNode.clientWidth, ['fit1']); });
+        box.querySelectorAll('.lv-row .mx').forEach((el) => U.fit(el, el.clientWidth, ['fit1']));
       } else this.deals(box);
       if (sealed) box.appendChild(U.el('div', 'cz-tape', `<b>${T('PRECINTADO')}</b><span>${T('Policía Fiscal')}</span><small>${T('Turnos que faltan: {n}', { n: st.sealed })}</small>`));
     },

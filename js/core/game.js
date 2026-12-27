@@ -572,6 +572,7 @@
       UI.setBusy(false);
       SN.Events.emit('turn:ready');
       UI.heatNotice();
+      if (SN.Life.on() && SN.Life.stressLevel() === 3) UI.tip('stress', T('Estás al límite. Descansa, acaricia al gato o juega un rato.'));
     },
 
     async payDebt() {

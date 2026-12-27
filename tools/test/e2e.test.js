@@ -85,7 +85,8 @@ const ok = (c, m) => { if (c) passed++; else { failed++; console.log('  FALLO:',
     await b.sleep(2000);
     await shot('03-intro-encapuchado');
     for (let i = 0; i < 40 && await ev('SN.Game.state') === 'INTRO'; i++) { await advance(); await b.sleep(400); }
-    ok(await ev('SN.Game.state') === 'TUTORIAL', 'tras la intro empieza el tutorial');
+    // (antes sale la tarjeta del capítulo I)
+    ok(await waitFor('SN.Game.state === "TUTORIAL" && SN.Tutorial.active', 10000), 'tras la intro empieza el tutorial');
 
     // --- Tutorial, solo con el ratón ---
     let sawCone = false, sawBuy = false, sawCash = false, sawDrama = false, sawErrata = false, sawShop = false, sawBadge = false;

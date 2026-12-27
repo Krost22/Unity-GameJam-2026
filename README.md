@@ -61,14 +61,39 @@ El teclado es un atajo y cada botón muestra su tecla:
   3. **Los objetos clave** (Tele SAMSONG 98", Móvil iFON 17 Pro Max Plus, Moto YAMAJA, Reloj RÓLEZ): al pagar la
      deuda anterior, FUTURO.exe salta sola con una oferta que no se puede rechazar: hoy $0 y, en unos días, el 150%
      del precio (la letra pequeña). Aceptarla te endeuda... y el encapuchado te abre un **mercado negro**.
-  4. **La meta final:** $300,000.
+  4. **La meta final:** $300,000 de patrimonio (los dos dineros, las empresas y la casa).
 - **Números rojos:** Mejoras y Tienda enseñan un número rojo, como las noticias, cuando hay algo nuevo que ya puedes
   comprar, y sale un aviso. Abrir la ventana lo da por visto.
 - **Bravo Fines y su Academia:** la mañana siguiente a pagar la Pleyzeta aparece un gurú del trading (gafas de sol,
   tres Lambos alquilados) que escribe por Mensajín y abre su **Academia** (pestaña de MEJORAS): un árbol de
-  habilidades que se compra con dinero, en orden. Negocios que pagan cada mañana (limonada, chicles, lavandería),
-  Mentalidad de tiburón (+5% en cada ganancia), Plan B (la primera pérdida del día, a la mitad) y Leer la letra
-  pequeña (las ofertas traen un 10% menos de deuda). El resto de nodos sale como "Próximamente".
+  habilidades que se compra con dinero, en orden. Tres ramas de tres: **Trading** (+5% en cada ganancia, la primera
+  pérdida del día a la mitad y un mercado al día con la PISTA exacta), **Contactos** (ofertas con menos deuda, un
+  contable más barato y un abogado para las redadas) y **Casino** (parte de lo perdido vuelve, premios más discretos y
+  la primera ficha perdida del día). Contable, abogado y la rama Casino llegan con el tercer regalo.
+- **Dinero sucio y dinero limpio** (desde el tercer regalo, $10,000): lo que ganas en FUTURO.exe es **sucio** y solo sirve
+  para apostar, para el casino, para empresas y para la Academia. Las deudas, la tienda y la casa solo aceptan dinero **limpio**. Lavar
+  siempre cuesta algo; volver a ensuciar es gratis.
+- **BETPLEY** (icono del escritorio): entra sucio y sale limpio, pero la casa siempre se queda su parte.
+
+  | Juego | Parodia de | Se queda la casa |
+  |---|---|---|
+  | Ruleta del Infortunio | la ruleta (con tres ceros) | 8% |
+  | TRAGÓN 777 | las tragaperras | 12% |
+  | Rasca y Pierde · Lotería El Flaco | los rascas y la lotería de cuatro cifras | 22% · 30% |
+  | El Pollo Evasor | Chicken Road: cruza carriles y cobra antes de que te pillen | 10% |
+  | El Jet de Bravo | los juegos de "crash": el multiplicador sube hasta que el jet se va | 8% |
+
+- **La Lavandería** (icono del escritorio): compra **empresas** de cuatro niveles, una por sector. Lavan lo que metas en el
+  cesto cada turno, valen lo que diga su mercado (se venden) y dan poder: mejor PISTA, topes más altos y, al máximo,
+  filtrar una noticia al día que mueve el precio. Otros apaños: contable (al momento y caro), subasta de arte (se
+  cobra mañana), campaña de Trompa (baja la sospecha) y el cerdito de Timmy.
+- **Sospecha:** sube al lavar y baja sola. 26: te vigilan; 51: el casino te retira la ficha grande; 76: tus empresas van
+  a medias; 100: **redada** (se llevan parte del sucio y precintan los dos programas 3 turnos). La tercera es un final.
+- **Estrés:** sube con pérdidas, plazos y noches; baja esperando, pagando, con el gato, la consola y la casa. A 100 te
+  duermes en el teclado y pierdes un turno.
+- **La casa:** seis etapas, del cuarto con humedades al ático; la habitación cambia y cada mañana quita estrés.
+- **Rivales y dominó:** El Tiburón, La Analista, El Fantasma (casi siempre miente) y El Magnate (ofrece por tus empresas)
+  salen en las noticias, y lo que pasa en un mercado puede salpicar al de al lado.
 - **Palabras clave:** en los textos, el dinero sale en dorado, el 7 en arcoíris y la suerte en verde, y se mueven.
 - **Mercado negro:** cada mercado tiene su versión negra (pestaña Negro, logo con calavera, FUTURO.exe se oscurece).
   Paga el doble que su versión normal (Salud negro: ±$600 por apuesta, frente a ±$300), pero menos que el siguiente
@@ -97,6 +122,15 @@ quita; una partida nueva empieza sin ninguna letra).
 La app **Símbolos** aparece al encontrar el primero, con una pista vaga más cada día de la suerte.
 Hasta el nombre del programa, **FUTURO**, está escrito así (la F tiene su propia pista).
 El encapuchado sabe leerlo. No le gusta que lo leas.
+
+## Dos finales más: dinero sucio
+
+| Final | Qué pasa |
+|---|---|
+| C — El colapso | A la tercera redada. Vuelves al último punto de control |
+| Secreto — El préstamo de Timmy | Si has pagado su bici con dinero limpio y llegas al final B |
+
+La partida va por capítulos (I a V), cada uno con su tarjeta.
 
 ## Qué hay en la versión 2.0: la historia y sus dos finales
 
@@ -284,18 +318,20 @@ js/data/              los "ScriptableObjects": mercados (también los negros), e
                       cipher.js (el idioma secreto), academy.js (el árbol de Bravo Fines), historia (también lo
                       que dice el protagonista en sus globos), chat.js (las conversaciones con Kevo),
                       music.js (las pistas de Musics/, su tonalidad y cuándo suena cada una),
-                      finale.js (los textos de los dos finales)
+                      casino.js (juegos, premios y ventaja de la casa), laundry.js (empresas, sospecha, estrés, casa,
+                      capítulos y rivales), finale.js (los textos de los finales)
 js/systems/           economy, debt, time, market-sim (+ PISTA), trading (+ COBRAR, giros y topes), drama (cámara lenta),
                       unlocks (la cadena), upgrades, academy, shopwatch (números rojos y ofertas que saltan solas),
                       save, cipher, luck, music (el director de la música), audio (efectos afinados con la música),
-                      tutorial, narrative, bankruptcy, finale (la meta final y los dos finales)
+                      casino, laundry, life (sospecha, estrés y casa), world (rivales y dominó),
+                      tutorial, narrative, bankruptcy, finale (la meta final y los finales)
 js/render/            pixel.js, pixkit.js (kit de pixel art procedural), sprites.js, desk.js (habitación y ventana), hero.js (manos,
                       gato y primeros planos), hands.js, chart.js, fx.js, news-art.js, characters.js, cinematic.js,
                       bailout.js (el rescate bancario: la llamada y la videollamada con Trompa),
-                      officer.js (el agente de la Policía Fiscal del embargo del final B)
+                      officer.js (el agente de la Policía Fiscal: embargo y redadas), casino-art.js, laundry-art.js
 js/ui/                ui.js (UIManager), dialog.js, windows.js (mejoras y Academia, periódico con primera plana,
                       tienda, oferta, ajustes, "Acerca de"), desktop.js (escritorio del PC, Mensajín y
-                      Símbolos), keywords.js (palabras clave con color), hero-say.js (los globos del protagonista)
+                      Símbolos), casino.js (BETPLEY), laundry.js (La Lavandería), keywords.js (palabras clave con color), hero-say.js (los globos del protagonista)
 tools/                build-font.js, i18n.js (textos sin traducir) y pruebas
 ```
 
@@ -359,6 +395,7 @@ node tools/test/e2e-paths.test.js   # continuar (también tras cobrar), repetir 
 node tools/test/e2e-desktop.test.js # minimizar, Mensajín, la historia de Kevo, LOS DESFASADOS, una pista que traduce sus mensajes, Símbolos
 node tools/test/e2e-music.test.js   # la pista de cada momento, cambios a compás, bucle sin cortes, la cinta (perdiendo, sin dinero, el final) y todos los efectos
 node tools/test/e2e-finales.test.js # la elección, 3 turnos sin elegir, retomar la partida, el final A y el final B enteros, y la pala
+node tools/test/e2e-casino.test.js  # los dos dineros, los cinco juegos de BETPLEY, La Lavandería, la casa y la redada, con clics reales
 node tools/test/e2e-i18n.test.js    # el juego en cada idioma sin textos en español, textos que no caben, el selector de idioma con sus banderas (la partida guardada se traduce) y el volumen
 ```
 

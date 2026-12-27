@@ -211,6 +211,8 @@
     W.acPct = pct;
     box.appendChild(bar);
     body.appendChild(box);
+    box.querySelectorAll('.ac-n > span').forEach((el) => U.fit(el, 44, ['fit1']));
+    box.querySelectorAll('.ac-rt span').forEach((el) => U.fit(el, el.parentNode.clientWidth, ['fit1']));
     W.acBump = null;
     W.acDone = null;
   }
